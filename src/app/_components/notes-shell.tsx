@@ -4,10 +4,12 @@ import { createContext, useCallback, useContext, useEffect, useState } from "rea
 import dynamic from "next/dynamic";
 import { usePathname } from "next/navigation";
 import { SidebarInset, SidebarProvider, useSidebar } from "@/components/ui/sidebar";
-import { Toaster } from "@/components/ui/sonner";
+import { onToasterWanted, toasterWanted } from "@/lib/toast";
 import { useNotes } from "./notes-provider";
 import Sidebar from "./sidebar";
 import UndoToast from "./undo-toast";
+
+const LazyToaster = dynamic(() => import("./lazy-toaster"), { ssr: false });
 
 // The switcher (and the command-palette library under it) is only needed after Mod+K.
 const QuickSwitcher = dynamic(() => import("./quick-switcher"), { ssr: false });
@@ -46,6 +48,12 @@ export default function NotesShell({
   const [switcherUsed, setSwitcherUsed] = useState(false);
   if (switcherOpen && !switcherUsed) setSwitcherUsed(true);
   const [modKey, setModKey] = useState("");
+  // The toast library loads on the first toast, not with the page.
+  const [toasts, setToasts] = useState(false);
+  useEffect(() => {
+    if (toasterWanted()) setToasts(true);
+    return onToasterWanted(() => setToasts(true));
+  }, []);
   const showSwitcher = useCallback(() => setSwitcherOpen(true), []);
 
   useEffect(() => {
@@ -73,7 +81,7 @@ export default function NotesShell({
       </ShellBody>
       {switcherUsed && <QuickSwitcher open={switcherOpen} onOpenChange={setSwitcherOpen} />}
       <UndoToast />
-      <Toaster position="bottom-center" />
+      {toasts && <LazyToaster />}
     </SidebarProvider>
   );
 }

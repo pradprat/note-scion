@@ -9,7 +9,7 @@ import { Placeholder } from "@tiptap/extensions";
 import { DragHandle } from "@tiptap/extension-drag-handle-react";
 import type { NestedOptions } from "@tiptap/extension-drag-handle";
 import { Selection, TextSelection } from "@tiptap/pm/state";
-import { toast } from "sonner";
+import { toast } from "@/lib/toast";
 import dynamic from "next/dynamic";
 import { CellSelection } from "@tiptap/pm/tables";
 import type { EditorView } from "@tiptap/pm/view";
