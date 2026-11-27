@@ -8,7 +8,7 @@ import { NodeSelection, PluginKey } from "@tiptap/pm/state";
 import { DateMention } from "@/lib/date-mention";
 import { dateLabel, fullDate, shortDate, suggestDates, type DateSuggestion } from "@/lib/dates";
 import { cn } from "@/lib/utils";
-import { openDatePicker } from "./date-picker";
+import { openDatePicker } from "./open-date-picker";
 import { floatMenu } from "./slash-command";
 
 /* ---------- The chip ---------- */

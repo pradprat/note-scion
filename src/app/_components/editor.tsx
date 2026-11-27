@@ -10,6 +10,7 @@ import { DragHandle } from "@tiptap/extension-drag-handle-react";
 import type { NestedOptions } from "@tiptap/extension-drag-handle";
 import { Selection, TextSelection } from "@tiptap/pm/state";
 import { toast } from "sonner";
+import dynamic from "next/dynamic";
 import { CellSelection } from "@tiptap/pm/tables";
 import type { EditorView } from "@tiptap/pm/view";
 import { noteExtensions } from "@/lib/schema";
@@ -41,7 +42,8 @@ import { DateChip, DateCommand, dateKey } from "./date-mention";
 import { ToggleBehavior, ToggleBlock } from "./toggle-view";
 import { DatabaseBlock } from "./database/database-block";
 import { ImageBlock } from "./image-view";
-import { TurnIntoMenu } from "./turn-into-menu";
+// Only opened from the block grip's menu, so it loads then.
+const TurnIntoMenu = dynamic(() => import("./turn-into-menu").then((m) => m.TurnIntoMenu), { ssr: false });
 import { useBackend } from "./backend";
 import { isImageFile } from "./image-upload";
 import { blockKind, type BlockKind } from "@/lib/turn-into";
