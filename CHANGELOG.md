@@ -48,6 +48,9 @@ All notable changes to note-scion are listed here. The format follows
   summary and fold back into it, with the same timing as sub-pages in the sidebar. The
   `/`, `@` and Turn into menus fade in with a slight drift away from their line. With
   reduced motion turned on, toggles only fade in and menus only fade.
+- The date picker, the Turn into menu, the icon picker's emoji grid and the toast library
+  load the first time they are used instead of with the page. About 17 kB less JavaScript
+  on a page (the editor page 367 to 350 kB); nothing looks or behaves differently.
 
 ### Fixed
 
