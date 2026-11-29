@@ -10,7 +10,6 @@ import { DragHandle } from "@tiptap/extension-drag-handle-react";
 import type { NestedOptions } from "@tiptap/extension-drag-handle";
 import { Selection, TextSelection } from "@tiptap/pm/state";
 import { toast } from "@/lib/toast";
-import dynamic from "next/dynamic";
 import { CellSelection } from "@tiptap/pm/tables";
 import type { EditorView } from "@tiptap/pm/view";
 import { noteExtensions } from "@/lib/schema";
@@ -42,8 +41,13 @@ import { DateChip, DateCommand, dateKey } from "./date-mention";
 import { ToggleBehavior, ToggleBlock } from "./toggle-view";
 import { DatabaseBlock } from "./database/database-block";
 import { ImageBlock } from "./image-view";
-// Only opened from the block grip's menu, so it loads then.
-const TurnIntoMenu = dynamic(() => import("./turn-into-menu").then((m) => m.TurnIntoMenu), { ssr: false });
+// Only opened from the block grip, so its code loads then: pointing at the grip starts it,
+// and the menu opens once it is in.
+type TurnIntoMenuComponent = typeof import("./turn-into-menu").TurnIntoMenu;
+let TurnIntoMenu: TurnIntoMenuComponent | null = null;
+function loadTurnIntoMenu(): Promise<unknown> {
+  return import("./turn-into-menu").then((m) => (TurnIntoMenu = m.TurnIntoMenu));
+}
 import { useBackend } from "./backend";
 import { isImageFile } from "./image-upload";
 import { blockKind, type BlockKind } from "@/lib/turn-into";
@@ -353,6 +357,7 @@ function BlockHandle({ editor }: { editor: Editor }) {
   // block while the menu is open, rather than following the pointer.
   const [menu, setMenu] = useState<{ pos: number; kind: BlockKind } | null>(null);
   const menuOpen = useRef(false);
+  const opening = useRef(false);
   const closeMenu = useCallback(() => {
     // Called again by the change a pick makes; only the first one unlocks.
     if (!menuOpen.current) return;
@@ -377,26 +382,40 @@ function BlockHandle({ editor }: { editor: Editor }) {
           title="Drag to move, click to turn into"
           aria-haspopup="listbox"
           aria-expanded={menu !== null}
-          onMouseEnter={showOutline}
+          onMouseEnter={() => {
+            showOutline();
+            void loadTurnIntoMenu().catch(() => {});
+          }}
           onMouseLeave={hideOutline}
           onClick={() => {
             // A second click closes the menu again.
             if (menu) return closeMenu();
             const pos = target.current?.pos;
-            if (pos === undefined) return;
+            if (pos === undefined || opening.current) return;
             hideOutline();
-            editor.chain().focus().setNodeSelection(pos).run();
-            const kind = blockKind(editor.state.doc, pos);
-            if (!kind) return;
-            lockGrip(editor, true);
-            menuOpen.current = true;
-            setMenu({ pos, kind });
+            // Select the block only once the menu can take keys: typing while its code is
+            // still loading would otherwise edit or replace the selected block.
+            opening.current = true;
+            loadTurnIntoMenu()
+              .then(() => {
+                if (editor.isDestroyed) return;
+                editor.chain().focus().setNodeSelection(pos).run();
+                const kind = blockKind(editor.state.doc, pos);
+                if (!kind) return;
+                lockGrip(editor, true);
+                menuOpen.current = true;
+                setMenu({ pos, kind });
+              })
+              .catch(() => {})
+              .finally(() => {
+                opening.current = false;
+              });
           }}
         >
           <GripVertical size={16} />
         </div>
       </DragHandle>
-      {menu && gripRef.current && (
+      {menu && gripRef.current && TurnIntoMenu && (
         <TurnIntoMenu
           editor={editor}
           pos={menu.pos}
