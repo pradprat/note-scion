@@ -202,4 +202,86 @@ describe("MCP image tools", () => {
     expect((await tool("read_image", { image: "nope" })).isError).toBe(true);
     expect((await tool("read_image", { image: ID })).isError).toBe(true);
   });
+  describe("start_image_upload and POST /api/images/upload/<token>", () => {
+    async function startUpload(id: string, alt?: string) {
+      const reply = await tool("start_image_upload", alt === undefined ? { id } : { id, alt });
+      const text = pageText(reply.parts);
+      const link = /(http:\/\/notes\.test\/api\/images\/upload\/[A-Za-z0-9_-]{43})/.exec(text)?.[1];
+      return { reply, text, link: link!, token: link?.split("/").pop() as string };
+    }
+    async function send(token: string, body: BodyInit | null, headers: Record<string, string> = {}) {
+      const { POST: put } = await import("@/app/api/images/upload/[token]/route");
+      return put(
+        new Request(`http://notes.test/api/images/upload/${token}`, { method: "POST", body, headers }) as never,
+        { params: Promise.resolve({ token }) }
+      );
+    }
+
+    test("the link adds the file to the end of the page, as the MCP client, and works once", async () => {
+      const id = await makePage();
+      const { reply, text, link, token } = await startUpload(id, "A big chart");
+      expect(reply.isError).toBe(false);
+      expect(text).toContain(`curl -sS --data-binary @<path-to-file> ${link}`);
+      // Only the hash is kept.
+      expect([...db.uploads.keys()].join()).not.toContain(token);
+
+      const response = await send(token, PNG);
+      expect(response.status).toBe(201);
+      const body = (await response.json()) as { added: string; page: string; pageId: string };
+      expect(body.added).toMatch(/^!\[A big chart\]\(\/api\/images\/[0-9a-f-]{36}\)$/);
+      expect(body.pageId).toBe(id);
+      expect(db.images[0].data).toBe(png);
+
+      const read = pageText((await tool("read_page", { id })).parts);
+      expect(read.trimEnd().endsWith(body.added)).toBe(true);
+      // Marked as Claude's edit, like any other MCP change.
+      expect(db.page(id)!.mcp_edited_at).not.toBeNull();
+
+      expect((await send(token, PNG)).status).toBe(404);
+      expect(db.images).toHaveLength(1);
+    });
+
+    test("a picture over add_image's 3 MB limit goes through", async () => {
+      const id = await makePage();
+      const { token } = await startUpload(id);
+      const big = Buffer.concat([Buffer.from(PNG), Buffer.alloc(3_500_000)]);
+      expect((await send(token, big)).status).toBe(201);
+    });
+
+    test("a wrong file is refused without using up the link", async () => {
+      const id = await makePage();
+      const { token } = await startUpload(id);
+      expect((await send(token, "<svg xmlns='http://www.w3.org/2000/svg'/>")).status).toBe(415);
+      expect((await send(token, null)).status).toBe(400);
+      const tooBig = Buffer.concat([Buffer.from(PNG), Buffer.alloc(MAX_IMAGE_BYTES)]);
+      expect((await send(token, tooBig)).status).toBe(413);
+      expect(db.uploads.size).toBe(1);
+      expect((await send(token, PNG)).status).toBe(201);
+    });
+
+    test("an expired, unknown or malformed link is refused and touches no page", async () => {
+      const id = await makePage();
+      const { token } = await startUpload(id);
+      for (const upload of db.uploads.values()) upload.expired = true;
+      expect((await send(token, PNG)).status).toBe(404);
+      expect((await send("A".repeat(43), PNG)).status).toBe(404);
+      const before = db.queries.length;
+      expect((await send("short", PNG)).status).toBe(404);
+      expect(db.queries.length).toBe(before);
+      expect(db.images).toHaveLength(0);
+    });
+
+    test("a link for a page that was deleted after it was made says so", async () => {
+      const id = await makePage();
+      const { token } = await startUpload(id);
+      await tool("delete_page", { id });
+      expect((await send(token, PNG)).status).toBe(404);
+    });
+
+    test("start_image_upload refuses a missing page and makes no link", async () => {
+      const { reply } = await startUpload(ID);
+      expect(reply.isError).toBe(true);
+      expect(db.uploads.size).toBe(0);
+    });
+  });
 });

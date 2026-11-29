@@ -80,3 +80,15 @@ create table if not exists notes_images (
   byte_size integer not null,
   created_at timestamptz not null default now()
 );
+
+-- One-time links for adding a picture too big to send through MCP as base64
+-- (start_image_upload). Only the link's hash is kept. A link works once, within its
+-- expiry, and only for the page it was made for; its row is deleted when it is used.
+create table if not exists notes_image_uploads (
+  token_hash text primary key,
+  page_id uuid not null references notes_pages(id) on delete cascade,
+  alt text not null,
+  mcp_client text,
+  expires_at timestamptz not null,
+  created_at timestamptz not null default now()
+);

@@ -48,6 +48,14 @@ All notable changes to note-scion are listed here. The format follows
   let Claude see and add pictures; `add_image` takes PNG, JPEG, WebP and GIF up to 3 MB and
   doesn't resize. The demo keeps pictures in the page itself,
   shrunk to 1000px and about 300 KB.
+- Claude can add a picture file of any allowed size without corrupting it. `add_image`
+  needs the picture written out as base64, and a model retyping hundreds of kilobytes of
+  base64 garbles it. The new MCP tool `start_image_upload` (a page id and an optional
+  description) replies with a one-time link and the `curl --data-binary @file` command to
+  send the file to it, and the picture is added to the end of the page as Claude's edit.
+  A link works once, for 10 minutes, for that page only, and takes up to 4 MB; a wrong
+  file is refused without using it up. Links are kept, as hashes, in a new
+  `notes_image_uploads` table (the build adds it).
 
 ### Changed
 
@@ -90,6 +98,25 @@ All notable changes to note-scion are listed here. The format follows
   on a page (the editor page 367 to 350 kB); nothing looks or behaves differently.
 
 ### Fixed
+
+- Screen readers now hear the `/`, `@` and Turn into menus. Focus stays in the text, so
+  the text now points at the open list and at the highlighted item, and "No matching
+  blocks" is read out.
+- Each page has a level-1 heading with its title for screen readers, so jumping by
+  heading lands on it.
+- On a touchscreen, a page's ⋯ menu in the sidebar can move it: up, down, into the page
+  above or out a level, the same moves as Alt Shift and an arrow key. Dragging needs a
+  mouse, so before this a page couldn't change place on a phone.
+- Text fields have a darker outline (Slate Pencil, in both themes), so their edge reads
+  at 3:1 or more. "Untitled", "Empty", the title placeholder and a picture's caption
+  prompt are no longer faded below 4.5:1, and the sidebar's "New page" and its other
+  secondary text are a little darker.
+- A dialog's close cross has a 32px hit area (40px on touch) instead of 16px.
+- With reduced motion turned on, dialogs, popovers, tooltips and the phone sidebar only
+  fade, without the zoom or slide.
+- Pictures further down a page load as you scroll to them instead of all at once.
+- The dialog backdrop is Night Ink instead of pure black, and the sidebar's Ctrl K hint
+  uses the 10px uppercase kbd style like the other key hints.
 
 - Pictures hold their room while they load (a soft placeholder at their saved size), say
   "This image couldn't be loaded" when the file is gone, and take a caption: click a

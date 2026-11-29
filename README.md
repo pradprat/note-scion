@@ -60,8 +60,8 @@ at the top lists the change.
 
 **Organising**
 
-- **Nested pages**: a page tree in the sidebar, with drag-and-drop to nest and reorder, and
-  sub-page blocks inside pages. Give a page an icon from about 350 searchable emoji.
+- **Nested pages**: a page tree in the sidebar, with drag-and-drop to nest and reorder (or
+  Alt Shift and an arrow key, or a page's ⋯ menu on a phone), and sub-page blocks inside pages. Give a page an icon from about 350 searchable emoji.
 - **Resizable sidebar**: drag its right edge (208 to 480px) to fit long titles, and
   double-click the edge to reset it. The width is remembered across visits.
 - **Quick switcher**: `Ctrl K` / `⌘ K` searches titles and the text inside pages, or
@@ -70,8 +70,8 @@ at the top lists the change.
 
 **For Claude**
 
-- **MCP server** with nine tools: list, search, read, create, update, move and delete
-  pages, and read or add a picture. Page bodies go in and out as Markdown.
+- **MCP server** with ten tools: list, search, read, create, update, move and delete
+  pages, and read or add a picture (including a file, through a one-time upload link). Page bodies go in and out as Markdown.
 - **You can see what Claude changed**: after Claude changes a page, its save status reads
   "Claude edited 4m ago" (or "Claude Code", or whichever app it was), and a quiet rule in
   the margin marks the blocks it added or changed since you last saved. Click the status
@@ -167,6 +167,7 @@ weekly sync page"*.
 | `delete_page` | Send a page to the trash (restorable for 30 days) |
 | `read_image` | A picture on a page, as an image (from the path `read_page` shows) |
 | `add_image` | Add a picture (base64, up to 3 MB) to the end of a page |
+| `start_image_upload` | A one-time link (10 minutes) for sending a picture file, up to 4 MB, to the end of a page with `curl --data-binary @file` |
 
 ## Development
 

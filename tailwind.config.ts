@@ -26,6 +26,7 @@ const config = {
       },
       colors: {
         border: "hsl(var(--border))",
+        scrim: "hsl(var(--scrim))",
         input: "hsl(var(--input))",
         ring: "hsl(var(--ring))",
         background: "hsl(var(--background))",

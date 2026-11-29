@@ -211,17 +211,22 @@ the other way (see the Dark-Mode Inversion Rule below).
 
 ### Neutral
 - **Night Ink** (#0B0D10): body text, titles and the focus outline in light mode. In dark
-  mode it's the page.
+  mode it's the page. At 80% it is also the scrim behind dialogs, in both modes
+  (`--scrim`).
 - **Graphite** (#2A333D): sidebar text in light mode. In dark mode it's hover and
-  selected rows, borders and inputs, because it shows on both the page and Deep Slate.
+  selected rows and borders, because it shows on both the page and Deep Slate.
 - **Slate Pencil** (#5D6F82): secondary text in light mode (5.2:1 on white, 4.4:1 on the
-  sidebar) and the focus ring in both modes.
+  sidebar), the focus ring in both modes, and the stroke of text fields in both modes
+  (`--input`: 5.2:1 on white, about 3.8:1 on the dark page), since a field's edge is
+  what shows where to type and needs 3:1. Sidebar text that is secondary uses Graphite
+  at 80% instead, which holds 5.5:1 on a hovered row.
 - **Lifted Pencil** (#8E9EAF): secondary text in dark mode, where Slate Pencil would fall
   to about 3.8:1. Same hue, lighter tint.
 - **Frost Paper** (#E7EEF5): the sidebar, muted fills, hover rows, code backgrounds and
   ghost-button hover in light mode. In dark mode it's the text.
 - **Paper White** (#FFFFFF): the light-mode page, cards, popovers and inputs.
-- **Pale Rule** (#D5DEE7): light-mode borders, input strokes and the selected sidebar row.
+- **Pale Rule** (#D5DEE7): light-mode borders, outline-button strokes, dividers and the
+  selected sidebar row.
   It sits between Frost Paper and Slate Pencil, so lines still show on the sidebar.
 
 ### Status
@@ -345,7 +350,7 @@ Precise and plain: shadcn's button at exact sizes, with no custom shapes.
   components fall back to a 2px foreground outline with a 2px offset.
 
 ### Inputs / Fields
-- **Style:** a 1px Pale Rule stroke on the page color, 6px radius, 40px tall, 12px side
+- **Style:** a 1px Slate Pencil stroke on the page color, 6px radius, 40px tall, 12px side
   padding. Text is 16px on mobile, so iOS doesn't zoom, and 14px from 768px up.
 - **Focus:** the same 2px Slate Pencil ring with an offset as buttons.
 - **Disabled:** 50% opacity with a not-allowed cursor.
@@ -437,6 +442,10 @@ slate line beside the changed blocks, there only until the owner has reviewed th
   when above), on the same curve as the folds. Quicker and smaller than the click
   popovers' entrance, so a menu that opens while typing doesn't pull the eye. They close
   at once. With reduced motion they only fade.
+- **Screen readers (slash, `@` date and Turn into menus):** focus stays in the text, so
+  while a menu is open the text points at the list (`aria-controls`) and at the
+  highlighted item (`aria-activedescendant`), and the arrow keys are heard. "No matching
+  blocks" is a status message.
 - **Quick switcher:** an Overlay dialog with its top edge pinned 15vh down (12vh on
   phones), so the search field stays put as results come and go. A 48px search field,
   then rows of emoji and title, with the page's path after the title in 12px muted
@@ -515,6 +524,8 @@ The page is the product, and its details are the system's distinctive work.
 - **Do** give every new color a role in both light and dark mode before shipping it (the
   Dark-Mode Inversion Rule).
 - **Do** use Lifted Pencil (#8E9EAF), not Slate Pencil, for secondary text in dark mode.
+- **Do** set placeholders and stand-ins ("Untitled", "Empty", a caption prompt) in the
+  secondary ink at full strength. Fading it with opacity drops it below 4.5:1.
 - **Do** show hover state with a Frost Paper fill (Graphite in dark mode) and a 120ms
   ease-out color transition.
 - **Do** let what opens grow out of what you touched (a page's row, a toggle's summary, the
@@ -526,7 +537,9 @@ The page is the product, and its details are the system's distinctive work.
 - **Do** keep the page in its single 768px column with 24px padding on phones and 64px
   from 640px up.
 - **Do** use the standard shadcn and Radix patterns for dialogs, popovers, menus and
-  toasts. Build something custom only when the editor needs it.
+  toasts. Build something custom only when the editor needs it. Under reduced motion
+  their zoom and slide are dropped and only the fade is kept, and a dialog's close cross
+  sits in a 32px hit area (40px on touch).
 
 ### Don't:
 - **Don't** style anything Claude does with sparkles, gradients, glows, "magic" purples
