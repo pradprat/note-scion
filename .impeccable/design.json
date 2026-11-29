@@ -325,7 +325,7 @@
       "refersTo": "kbd-hint",
       "description": "Key labels such as Ctrl K, hidden on devices without hover.",
       "html": "<kbd class=\"ds-kbd\">Ctrl K</kbd>",
-      "css": ".ds-kbd{display:inline-block;padding:0 6px;border:1px solid hsl(var(--border));border-radius:4px;background:hsl(var(--background));color:hsl(var(--muted-foreground));font:500 10px/16px var(--font-dm-mono),ui-monospace,monospace;letter-spacing:0.025em;text-transform:uppercase}@media (hover:none){.ds-kbd{display:none}}"
+      "css": ".ds-kbd{display:inline-block;padding:0 6px;border:1px solid hsl(var(--border));border-radius:4px;background:hsl(var(--background));color:hsl(var(--muted-foreground));font:500 11px/16px var(--font-dm-mono),ui-monospace,monospace;letter-spacing:0.025em;text-transform:uppercase}@media (hover:none){.ds-kbd{display:none}}"
     },
     {
       "name": "Editor Inline Details",

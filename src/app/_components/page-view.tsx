@@ -370,8 +370,9 @@ export default function PageView({
   // The browser tab follows the title as it's typed, with its dates read relative to today.
   const tabTitle = useTitle(title);
   useEffect(() => {
-    document.title = `Notes | ${tabTitle}`;
-  }, [tabTitle]);
+    // The demo is named for the project, as its sidebar and its other tabs are.
+    document.title = `${backend.demo ? "note-scion demo" : "Notes"} | ${tabTitle}`;
+  }, [tabTitle, backend.demo]);
 
   const changeTitle = useCallback(
     (value: string) => {

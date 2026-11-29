@@ -63,7 +63,7 @@ typography:
     lineHeight: 1.55
   kbd:
     fontFamily: "DM Mono, ui-monospace, monospace"
-    fontSize: "0.625rem"
+    fontSize: "0.6875rem"
     fontWeight: 500
     lineHeight: 1rem
     letterSpacing: "0.025em"
@@ -264,8 +264,9 @@ is code or a key.
   and the save status.
 - **Label** (400–500, 0.75rem): menu group headings, item descriptions, timestamps and
   help text, in muted color.
-- **Kbd** (DM Mono 500, 0.625rem, 1rem line, uppercase, slight tracking): the `Ctrl K`
-  hint and other key labels.
+- **Kbd** (DM Mono 500, 0.6875rem, 1rem line, uppercase, slight tracking): the `Ctrl K`
+  hint and other key labels. The shortcut hints inside the `/` menu rows stay at
+  0.625rem.
 
 ### Named Rules
 **The 650 Rule.** Headings and bold text in the editor use weight 650, not 700. Only the
@@ -458,7 +459,7 @@ Sonner, on the page color with a hairline border and the Overlay shadow. The und
 after a delete names the page in weight 500 and puts Undo as the only action.
 
 ### Kbd Hint
-A 4px-radius chip with a 1px border in DM Mono at 10px, uppercase and muted, for example
+A 4px-radius chip with a 1px border in DM Mono at 11px, uppercase and muted, for example
 `Ctrl K` next to Search. It's hidden on devices without hover.
 
 ### Editor Page (signature)
@@ -484,8 +485,10 @@ The page is the product, and its details are the system's distinctive work.
 - **Link in the text:** the text's own ink, underlined in the secondary ink (Slate Pencil,
   Lifted Pencil in dark mode) with a 3px offset, since the underline is all that marks it.
   A plain click puts the cursor in it to edit; Ctrl or ⌘ and a click opens it.
-- **To-dos:** native checkboxes in the foreground color. A checked item turns muted and
-  is struck through.
+- **To-dos:** a drawn 16px box (20px on touch) with a 3px radius: a 1.5px Slate Pencil
+  outline on the page color (Lifted Pencil in dark mode), turning to the text color on
+  hover, and filled with the text color with the tick in the page color when checked. A
+  checked item turns muted and is struck through.
 - **Quote:** a 3px Night Ink rule on the left with 16px padding.
 - **Toggle:** a 16px chevron in a 24px gutter that turns down while the toggle is open, and
   a summary that reads as text or as Heading 1 to 3. The blocks inside align with the

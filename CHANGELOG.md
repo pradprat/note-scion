@@ -51,6 +51,16 @@ All notable changes to note-scion are listed here. The format follows
 
 ### Changed
 
+- The quick switcher offers the five pages you opened last first, before the rest of the
+  tree. The list is kept in this browser only.
+- To-do checkboxes are drawn from the slate colors instead of left to the browser: an
+  outlined box that fills with the text color when checked. In dark mode they no longer
+  look like grey, disabled squares.
+- In the demo, the browser tab reads "note-scion demo | <page>", as the demo's other
+  tabs and its sidebar do. Your own copy keeps "Notes | <page>".
+- "Your workspace is empty" and the demo's "This page isn't here" use the same large
+  heading as the trash and connected apps. The deleted-page bar's button reads "Back to
+  your pages".
 - The `/` menu is grouped (Basic, Lists, Inserts) and shorter: 14 items instead of 17.
   "Toggle list" is now "Toggle", and the three toggle headings come up when you type
   "toggle" or "h1" to "h3", as they always could in Turn into. Table reads "A simple grid

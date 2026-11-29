@@ -63,7 +63,7 @@ function Missing() {
     <>
       <TopBar />
       <div className="mx-auto flex max-w-md flex-col items-start px-6 py-20 sm:py-28">
-        <h1 className="mb-3 text-2xl font-semibold tracking-tight">This page isn&apos;t here</h1>
+        <h1 className="mb-3 text-4xl font-bold tracking-tight">This page isn&apos;t here</h1>
         <p className="mb-6 text-muted-foreground">
           It may be in the trash, or it belonged to a demo that was reset. Demo pages live in the browser they were
           written in.
