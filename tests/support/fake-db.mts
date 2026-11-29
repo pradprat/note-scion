@@ -37,9 +37,19 @@ export interface FakeImage {
   old: boolean;
 }
 
+export interface FakeUpload {
+  page_id: string;
+  alt: string;
+  mcp_client: string | null;
+  /** Set by a test to stand in for "past its expiry". */
+  expired: boolean;
+}
+
 export interface FakeDb {
   pages: FakeRow[];
   images: FakeImage[];
+  /** Upload links (start_image_upload), by token hash. */
+  uploads: Map<string, FakeUpload>;
   /** Access tokens the fake knows, by token hash. */
   accessTokens: Map<string, { resource: string | null; clientName: string | null }>;
   /** Every statement received, normalised, in order. */
@@ -77,6 +87,7 @@ function createFakeDb(): FakeDb {
   const db: FakeDb = {
     pages: [],
     images: [],
+    uploads: new Map(),
     accessTokens: new Map(),
     queries: [],
     revalidated: [],
@@ -86,6 +97,7 @@ function createFakeDb(): FakeDb {
       db.beforeStatement = null;
       db.pages.length = 0;
       db.images.length = 0;
+      db.uploads.clear();
       db.accessTokens.clear();
       db.queries.length = 0;
       db.revalidated.length = 0;
@@ -241,6 +253,32 @@ function createFakeDb(): FakeDb {
         db.images.length = 0;
         db.images.push(...kept);
         return [];
+      },
+    ],
+    // saveImageUpload: clear expired links, then keep the new one
+    [
+      /^delete from notes_image_uploads where expires_at < now\(\)$/,
+      () => {
+        for (const [hash, upload] of db.uploads) if (upload.expired) db.uploads.delete(hash);
+        return [];
+      },
+    ],
+    [
+      /^insert into notes_image_uploads \(token_hash, page_id, alt, mcp_client, expires_at\) values \(\$1, \$2, \$3, \$4, now\(\) \+ make_interval\(mins => \$5\)\)$/,
+      ([hash, pageId, alt, client]) => {
+        if (db.uploads.has(hash as string)) throw new Error("duplicate token_hash");
+        db.uploads.set(hash as string, { page_id: pageId as string, alt: alt as string, mcp_client: (client as string | null) ?? null, expired: false });
+        return [];
+      },
+    ],
+    // claimImageUpload: deletes the link it uses, and only if it hasn't expired
+    [
+      /^delete from notes_image_uploads where token_hash = \$1 and expires_at > now\(\) returning page_id, alt, mcp_client$/,
+      ([hash]) => {
+        const upload = db.uploads.get(hash as string);
+        if (!upload || upload.expired) return [];
+        db.uploads.delete(hash as string);
+        return [{ page_id: upload.page_id, alt: upload.alt, mcp_client: upload.mcp_client }];
       },
     ],
     // purgeOldTrash: nothing in the fake is old enough

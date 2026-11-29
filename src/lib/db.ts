@@ -317,6 +317,41 @@ export async function loadImage(id: string): Promise<{ mime: ImageType; bytes: B
   return row ? { mime: row.mime as ImageType, bytes: Buffer.from(row.data as string, "base64") } : null;
 }
 
+// ------------------------------------------------------------- upload links
+//
+// A one-time link for adding a picture to a page (start_image_upload). Only the link
+// token's hash is stored, as for OAuth tokens.
+
+/** Minutes an upload link works for. */
+export const UPLOAD_LINK_MINUTES = 10;
+
+/** Keeps a new upload link, and clears expired ones while it is here. */
+export async function saveImageUpload(tokenHash: string, pageId: string, alt: string, mcpClient: string | null): Promise<void> {
+  await sql()`delete from notes_image_uploads where expires_at < now()`;
+  await sql()`
+    insert into notes_image_uploads (token_hash, page_id, alt, mcp_client, expires_at)
+    values (${tokenHash}, ${pageId}, ${alt}, ${mcpClient}, now() + make_interval(mins => ${UPLOAD_LINK_MINUTES}))`;
+}
+
+/**
+ * Uses up an upload link: returns what it was made for and deletes it, so it works once.
+ * Null when there is no such link or it has expired.
+ */
+export async function claimImageUpload(
+  tokenHash: string
+): Promise<{ pageId: string; alt: string; writer: Writer } | null> {
+  const rows = await sql()`
+    delete from notes_image_uploads where token_hash = ${tokenHash} and expires_at > now()
+    returning page_id, alt, mcp_client`;
+  const row = rows[0];
+  if (!row) return null;
+  return {
+    pageId: row.page_id as string,
+    alt: row.alt as string,
+    writer: { mcpClient: (row.mcp_client as string | null) ?? null },
+  };
+}
+
 /**
  * Removes pictures no page (trashed ones included) refers to, once they are a day old: a
  * picture is saved before the page that holds it, and a pasted picture can be deleted
