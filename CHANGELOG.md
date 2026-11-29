@@ -51,6 +51,11 @@ All notable changes to note-scion are listed here. The format follows
 
 ### Changed
 
+- The `/` menu is grouped (Basic, Lists, Inserts) and shorter: 14 items instead of 17.
+  "Toggle list" is now "Toggle", and the three toggle headings come up when you type
+  "toggle" or "h1" to "h3", as they always could in Turn into. Table reads "A simple grid
+  of cells" and Database "Rows with properties, Table and Board views", so the two are
+  easier to tell apart.
 - The demo's Claude edit is easier to see. When the simulated edit lands, the page scrolls
   to the new to-do, and the line beside the button says what happened and where to look
   (or, if you were typing, to choose what to keep). On a phone the button sits under the

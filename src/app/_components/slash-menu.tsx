@@ -1,6 +1,6 @@
 "use client";
 
-import { forwardRef, useCallback, useEffect, useImperativeHandle, useRef, useState } from "react";
+import { forwardRef, Fragment, useCallback, useEffect, useImperativeHandle, useRef, useState } from "react";
 import type { Editor, Range } from "@tiptap/core";
 import type { SuggestionProps } from "@tiptap/suggestion";
 import {
@@ -31,6 +31,8 @@ export interface SlashItem {
   shortcut?: string;
   /** Only offered once something is typed, so the default list stays short. */
   searchOnly?: boolean;
+  /** The heading it sits under in the "/" menu. */
+  group: "Basic" | "Lists" | "Inserts";
   description: string;
   keywords: string[];
   icon: LucideIcon;
@@ -38,7 +40,9 @@ export interface SlashItem {
 }
 
 export const SLASH_ITEMS: SlashItem[] = [
+  // Basic: text and its kinds.
   {
+    group: "Basic",
     title: "Text",
     description: "Plain paragraph",
     keywords: ["paragraph", "p", "plain"],
@@ -46,13 +50,7 @@ export const SLASH_ITEMS: SlashItem[] = [
     run: (editor, range) => editor.chain().focus().deleteRange(range).setParagraph().run(),
   },
   {
-    title: "Page",
-    description: "Add a page inside this one",
-    keywords: ["subpage", "child", "new", "doc"],
-    icon: FileText,
-    run: (editor, range) => editor.commands.insertChildPage(range),
-  },
-  {
+    group: "Basic",
     title: "Heading 1",
     description: "Big section heading",
     keywords: ["h1", "title"],
@@ -61,6 +59,7 @@ export const SLASH_ITEMS: SlashItem[] = [
       editor.chain().focus().deleteRange(range).setNode("heading", { level: 1 }).run(),
   },
   {
+    group: "Basic",
     title: "Heading 2",
     description: "Medium section heading",
     keywords: ["h2", "subtitle"],
@@ -69,6 +68,7 @@ export const SLASH_ITEMS: SlashItem[] = [
       editor.chain().focus().deleteRange(range).setNode("heading", { level: 2 }).run(),
   },
   {
+    group: "Basic",
     title: "Heading 3",
     description: "Small section heading",
     keywords: ["h3"],
@@ -77,6 +77,16 @@ export const SLASH_ITEMS: SlashItem[] = [
       editor.chain().focus().deleteRange(range).setNode("heading", { level: 3 }).run(),
   },
   {
+    group: "Basic",
+    title: "Quote",
+    description: "Capture a quote",
+    keywords: ["blockquote", "citation"],
+    icon: Quote,
+    run: (editor, range) => editor.chain().focus().deleteRange(range).toggleBlockquote().run(),
+  },
+  // Lists, toggles with them: blocks that hold lines.
+  {
+    group: "Lists",
     title: "Bulleted list",
     description: "Simple bulleted list",
     keywords: ["ul", "bullet", "unordered"],
@@ -84,6 +94,7 @@ export const SLASH_ITEMS: SlashItem[] = [
     run: (editor, range) => editor.chain().focus().deleteRange(range).toggleBulletList().run(),
   },
   {
+    group: "Lists",
     title: "Numbered list",
     description: "List with numbering",
     keywords: ["ol", "ordered", "number"],
@@ -91,6 +102,7 @@ export const SLASH_ITEMS: SlashItem[] = [
     run: (editor, range) => editor.chain().focus().deleteRange(range).toggleOrderedList().run(),
   },
   {
+    group: "Lists",
     title: "To-do list",
     description: "Track tasks with checkboxes",
     keywords: ["todo", "task", "check", "checkbox"],
@@ -98,63 +110,32 @@ export const SLASH_ITEMS: SlashItem[] = [
     run: (editor, range) => editor.chain().focus().deleteRange(range).toggleTaskList().run(),
   },
   {
-    title: "Toggle list",
+    group: "Lists",
+    title: "Toggle",
     shortcut: ">",
     description: "Hide blocks inside a line",
-    keywords: ["collapse", "collapsible", "details", "dropdown", "fold"],
+    keywords: ["toggle list", "collapse", "collapsible", "details", "dropdown", "fold"],
     icon: ListCollapse,
     run: (editor, range) => editor.chain().focus().deleteRange(range).insertToggle(0).run(),
   },
   ...([1, 2, 3] as const).map(
     (level): SlashItem => ({
+      group: "Lists",
       title: `Toggle heading ${level}`,
       shortcut: `${"#".repeat(level)} >`,
+      // One "Toggle" in the list; the heading kinds come up when "toggle" or "h1" is typed.
+      searchOnly: true,
       description: "Collapsible heading",
       keywords: ["collapse", "collapsible", "details", "dropdown", `h${level}`],
       icon: [Heading1, Heading2, Heading3][level - 1],
       run: (editor, range) => editor.chain().focus().deleteRange(range).insertToggle(level).run(),
     })
   ),
-  {
-    title: "Quote",
-    description: "Capture a quote",
-    keywords: ["blockquote", "citation"],
-    icon: Quote,
-    run: (editor, range) => editor.chain().focus().deleteRange(range).toggleBlockquote().run(),
-  },
-  {
-    title: "Table",
-    description: "Rows and columns",
-    keywords: ["grid", "columns", "rows", "spreadsheet"],
-    icon: Table,
-    run: (editor, range) =>
-      editor.chain().focus().deleteRange(range).insertTable({ rows: 3, cols: 3, withHeaderRow: true }).run(),
-  },
-  {
-    title: "Database",
-    description: "Rows with properties, as a table or a board",
-    keywords: ["table", "board", "kanban", "tracker", "tasks", "list", "view", "db"],
-    icon: Database,
-    run: (editor, range) => editor.chain().focus().deleteRange(range).insertDatabase().run(),
-  },
-  {
-    title: "Code",
-    description: "Code block",
-    keywords: ["codeblock", "pre", "snippet"],
-    icon: Code2,
-    run: (editor, range) => editor.chain().focus().deleteRange(range).toggleCodeBlock().run(),
-  },
-  {
-    title: "Divider",
-    description: "Separate sections",
-    keywords: ["hr", "rule", "separator", "line"],
-    icon: Minus,
-    run: (editor, range) => editor.chain().focus().deleteRange(range).setHorizontalRule().run(),
-  },
   // The same four, for the line that's already there: its text becomes the toggle's.
   ...([0, 1, 2, 3] as const).map(
     (level): SlashItem => ({
-      title: level ? `Toggle heading ${level}` : "Toggle list",
+      group: "Lists",
+      title: level ? `Toggle heading ${level}` : "Toggle",
       suffix: "Turn into",
       searchOnly: true,
       description: "Keep this line's text",
@@ -163,6 +144,48 @@ export const SLASH_ITEMS: SlashItem[] = [
       run: (editor, range) => editor.chain().focus().deleteRange(range).wrapInToggle(level).run(),
     })
   ),
+  // Inserts: blocks that are a thing of their own.
+  {
+    group: "Inserts",
+    title: "Page",
+    description: "Add a page inside this one",
+    keywords: ["subpage", "child", "new", "doc"],
+    icon: FileText,
+    run: (editor, range) => editor.commands.insertChildPage(range),
+  },
+  {
+    group: "Inserts",
+    title: "Table",
+    description: "A simple grid of cells",
+    keywords: ["grid", "columns", "rows", "spreadsheet"],
+    icon: Table,
+    run: (editor, range) =>
+      editor.chain().focus().deleteRange(range).insertTable({ rows: 3, cols: 3, withHeaderRow: true }).run(),
+  },
+  {
+    group: "Inserts",
+    title: "Database",
+    description: "Rows with properties, Table and Board views",
+    keywords: ["table", "board", "kanban", "tracker", "tasks", "list", "view", "db"],
+    icon: Database,
+    run: (editor, range) => editor.chain().focus().deleteRange(range).insertDatabase().run(),
+  },
+  {
+    group: "Inserts",
+    title: "Code",
+    description: "Code block",
+    keywords: ["codeblock", "pre", "snippet"],
+    icon: Code2,
+    run: (editor, range) => editor.chain().focus().deleteRange(range).toggleCodeBlock().run(),
+  },
+  {
+    group: "Inserts",
+    title: "Divider",
+    description: "Separate sections",
+    keywords: ["hr", "rule", "separator", "line"],
+    icon: Minus,
+    run: (editor, range) => editor.chain().focus().deleteRange(range).setHorizontalRule().run(),
+  },
 ];
 
 /** Whether an item answers what was typed after "/" (or into the "Turn into" menu). */
@@ -177,7 +200,8 @@ export function filterSlashItems(query: string): SlashItem[] {
 }
 
 /** One row of a block menu. */
-export type BlockMenuItem = Pick<SlashItem, "title" | "suffix" | "shortcut" | "description" | "icon">;
+export type BlockMenuItem = Pick<SlashItem, "title" | "suffix" | "shortcut" | "description" | "icon"> &
+  Partial<Pick<SlashItem, "group">>;
 
 export interface BlockMenuHandle {
   onKeyDown: (event: KeyboardEvent) => boolean;
@@ -194,11 +218,13 @@ export const BlockMenuList = forwardRef<
     onPick: (index: number) => void;
     /** Read out for the list: "Insert block". */
     label: string;
-    /** Shown above the items: "Blocks". */
+    /** Shown above the items: "Turn into". Grouped lists show each item's group instead. */
     heading: string;
+    /** Headings per group (Basic, Lists, Inserts), as the "/" menu has them. */
+    grouped?: boolean;
     checked?: number;
   }
->(function BlockMenuList({ items, onPick, label, heading, checked }, ref) {
+>(function BlockMenuList({ items, onPick, label, heading, grouped, checked }, ref) {
   const [selected, setSelected] = useState(0);
   const listRef = useRef<HTMLDivElement>(null);
 
@@ -248,12 +274,21 @@ export const BlockMenuList = forwardRef<
       aria-label={label}
       className="max-h-[min(20rem,var(--menu-max-h,20rem))] w-64 overflow-y-auto overscroll-contain rounded-md border bg-popover p-1 text-popover-foreground shadow-md"
     >
-      <p className="px-2 py-1.5 text-xs font-medium text-muted-foreground">{heading}</p>
+      {!grouped && <p className="px-2 py-1.5 text-xs font-medium text-muted-foreground">{heading}</p>}
       {items.map((item, index) => {
         const Icon = item.icon;
+        const newGroup = grouped && item.group && item.group !== items[index - 1]?.group;
         return (
+          <Fragment key={`${item.title}${item.suffix ?? ""}`}>
+          {newGroup && (
+            <p
+              aria-hidden
+              className={cn("px-2 pb-1.5 pt-1.5 text-xs font-medium text-muted-foreground", index > 0 && "mt-1 border-t pt-2.5")}
+            >
+              {item.group}
+            </p>
+          )}
           <button
-            key={`${item.title}${item.suffix ?? ""}`}
             type="button"
             role="option"
             aria-selected={index === selected}
@@ -288,6 +323,7 @@ export const BlockMenuList = forwardRef<
               )
             )}
           </button>
+          </Fragment>
         );
       })}
     </div>
@@ -301,7 +337,7 @@ const SlashMenu = forwardRef<SlashMenuHandle, SuggestionProps<SlashItem, SlashIt
   ref
 ) {
   const onPick = useCallback((index: number) => command(items[index]), [items, command]);
-  return <BlockMenuList ref={ref} items={items} onPick={onPick} label="Insert block" heading="Blocks" />;
+  return <BlockMenuList ref={ref} items={items} onPick={onPick} label="Insert block" heading="Blocks" grouped />;
 });
 
 export default SlashMenu;

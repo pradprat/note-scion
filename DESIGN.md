@@ -422,7 +422,10 @@ slate line beside the changed blocks, there only until the owner has reviewed th
 ### Menus (slash menu, quick switcher)
 - **Slash menu:** a 256px Float panel with 4px padding and a 320px maximum height. Each
   item has a 32px icon tile (a bordered square on the page color), a 14px name and a
-  12px muted description. The highlighted item fills with Frost Paper.
+  12px muted description. The highlighted item fills with Frost Paper. Items sit under
+  three 12px muted group headings, Basic, Lists and Inserts, with a hairline above each
+  group after the first. One "Toggle" stands for the toggle kinds; the toggle headings
+  come up when you type ("toggle", "h2").
 - **Placement (slash and `@` date menus):** 6px below the line being typed, or above it
   when the list doesn't fit below and there is more room above. Never over the line.
   The menu keeps its side while it still fits, and its height is capped at the room on
