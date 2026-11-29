@@ -4,10 +4,6 @@ import { saveImage } from "@/lib/db";
 import { IMAGE_TYPES, imageUrl, MAX_IMAGE_BYTES, sniffImageType } from "@/lib/images";
 import { isSameOrigin } from "@/lib/origin";
 
-// POST /api/images — keeps a picture pasted into a page. The body is the file itself
-// (Content-Type says what the browser thinks it is; the first bytes decide). Replies with
-// the URL to put in the page.
-
 export const dynamic = "force-dynamic";
 
 const fail = (error: string, status: number) => NextResponse.json({ error }, { status });

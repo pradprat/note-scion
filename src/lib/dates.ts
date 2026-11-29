@@ -1,8 +1,3 @@
-/**
- * Calendar dates for "@" mentions. A date is stored as a plain local day, "YYYY-MM-DD",
- * with no time or zone: "today" means the day on the writer's own calendar.
- */
-
 const DAY_MS = 86_400_000;
 const WEEKDAYS = ["sunday", "monday", "tuesday", "wednesday", "thursday", "friday", "saturday"];
 const MONTHS = [
@@ -29,7 +24,6 @@ export function toISODate(date: Date): string {
   return `${y}-${m}-${d}`;
 }
 
-/** The local day an ISO date names, or null when it isn't a real calendar day. */
 export function parseISODate(value: string): Date | null {
   const match = ISO_DATE.exec(value);
   if (!match) return null;
@@ -46,23 +40,16 @@ function addDays(date: Date, days: number): Date {
   return new Date(date.getFullYear(), date.getMonth(), date.getDate() + days);
 }
 
-/** Same day of the month, clamped to the month's last day (Jan 31 + 1 month = Feb 28). */
 function addMonths(date: Date, months: number): Date {
   const first = new Date(date.getFullYear(), date.getMonth() + months, 1);
   const last = new Date(first.getFullYear(), first.getMonth() + 1, 0).getDate();
   return new Date(first.getFullYear(), first.getMonth(), Math.min(date.getDate(), last));
 }
 
-/** Whole days from `from` to `to`, both taken as local days. */
 function daysBetween(from: Date, to: Date): number {
   return Math.round((startOfDay(to).getTime() - startOfDay(from).getTime()) / DAY_MS);
 }
 
-/**
- * "Today", "Yesterday" or "Tomorrow" within a day of now; any other day in full,
- * "November 12, 2026". A date typed as @today reads "Today", then "Yesterday", then
- * its full date from the day after.
- */
 export function dateLabel(iso: string, now = new Date()): string {
   const date = parseISODate(iso);
   if (!date) return iso;
@@ -73,7 +60,6 @@ export function dateLabel(iso: string, now = new Date()): string {
   return longDate(iso);
 }
 
-/** How long ago a moment was: "just now", "4m ago", "2h ago", "yesterday", then "Nov 3". */
 export function timeAgo(at: string, now = new Date()): string {
   const then = new Date(at);
   const minutes = Math.floor((now.getTime() - then.getTime()) / 60_000);
@@ -89,12 +75,10 @@ export function timeAgo(at: string, now = new Date()): string {
   });
 }
 
-/** "November 3, 2026 at 4:12 PM": the moment behind a `timeAgo`. */
 export function exactTime(at: string): string {
   return new Date(at).toLocaleString("en-US", { dateStyle: "long", timeStyle: "short" });
 }
 
-/** "Thursday, November 12, 2026": for tooltips and copied text. */
 export function fullDate(iso: string): string {
   const date = parseISODate(iso);
   return date
@@ -102,13 +86,11 @@ export function fullDate(iso: string): string {
     : iso;
 }
 
-/** "November 12, 2026": a date written into plain text, such as a page title. */
 export function longDate(iso: string): string {
   const date = parseISODate(iso);
   return date ? date.toLocaleDateString("en-US", { month: "long", day: "numeric", year: "numeric" }) : iso;
 }
 
-/** "Thu, Nov 12, 2026": the exact day beside a suggestion. */
 export function shortDate(iso: string): string {
   const date = parseISODate(iso);
   return date
@@ -117,19 +99,16 @@ export function shortDate(iso: string): string {
 }
 
 export interface DateSuggestion {
-  /** What was understood, e.g. "Next Friday". */
   label: string;
   date: string;
 }
 
 const capitalize = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
 
-/** The coming weekday: 1 to 7 days ahead, so "friday" on a Friday is a week out. */
 function comingWeekday(now: Date, weekday: number): Date {
   return addDays(now, ((weekday - now.getDay() + 6) % 7) + 1);
 }
 
-/** Weekday names starting with `prefix` (at least one letter). */
 function weekdaysFor(prefix: string): number[] {
   if (!prefix) return [];
   return WEEKDAYS.flatMap((name, index) => (name.startsWith(prefix) ? [index] : []));
@@ -160,7 +139,6 @@ function shift(now: Date, amount: number, unit: "day" | "week" | "month"): Date 
   return addDays(now, unit === "week" ? amount * 7 : amount);
 }
 
-/** One phrase that names a single exact day, or null. */
 function parsePhrase(q: string, now: Date): DateSuggestion | null {
   const iso = parseISODate(q);
   if (iso) return { label: shortDate(q), date: q };
@@ -187,7 +165,6 @@ function parsePhrase(q: string, now: Date): DateSuggestion | null {
     return { label: `${capitalize(match[1])} ${match[2]}`, date: toISODate(date) };
   }
 
-  // "nov 12", "november 12 2026", "12 nov", "12 november 2026" (commas allowed).
   const words = q.replace(/,/g, " ").split(/\s+/);
   let month = -1;
   let day = NaN;
@@ -209,11 +186,6 @@ function parsePhrase(q: string, now: Date): DateSuggestion | null {
   return null;
 }
 
-/**
- * What "@" + the text typed so far could mean, best guess first. Understands today,
- * tomorrow, yesterday, weekdays ("fri", "next friday", "last mon"), "in 3 days",
- * "2 weeks ago", "next week", "nov 12" and "2026-11-12".
- */
 export function suggestDates(query: string, now = new Date()): DateSuggestion[] {
   const q = query.trim().toLowerCase().replace(/\s+/g, " ");
   const today = startOfDay(now);
@@ -239,12 +211,10 @@ export function suggestDates(query: string, now = new Date()): DateSuggestion[] 
       for (const weekday of weekdaysFor(relative[2])) {
         const name = capitalize(WEEKDAYS[weekday]);
         if (relative[1] === "next") {
-          // The one in next week (weeks start on Monday), not merely the coming one.
           const coming = comingWeekday(today, weekday);
           const daysLeftThisWeek = (7 - today.getDay()) % 7;
           add(`Next ${name}`, daysBetween(today, coming) <= daysLeftThisWeek ? addDays(coming, 7) : coming);
         } else {
-          // 1 to 7 days back: "last friday" on a Friday is a week ago.
           add(`Last ${name}`, addDays(today, -(((today.getDay() - weekday + 7) % 7) || 7)));
         }
       }
@@ -254,7 +224,6 @@ export function suggestDates(query: string, now = new Date()): DateSuggestion[] 
     if (phrase) out.push(phrase);
   }
 
-  // One row per day; the first wording wins.
   const seen = new Set<string>();
   return out.filter((item) => !seen.has(item.date) && seen.add(item.date)).slice(0, 6);
 }

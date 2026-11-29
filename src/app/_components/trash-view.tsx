@@ -12,7 +12,6 @@ import { useNow, useTitle } from "./title-text";
 import { useReturnFocus } from "./use-return-focus";
 import { titleText } from "@/lib/title-dates";
 
-/** Taller buttons where the pointer is a finger. */
 const COARSE = "[@media(pointer:coarse)]:h-10";
 
 export default function TrashView({ items, days }: { items: TrashItem[]; days: number }) {
@@ -21,18 +20,13 @@ export default function TrashView({ items, days }: { items: TrashItem[]; days: n
   const [confirmEmpty, setConfirmEmpty] = useState(false);
   const [now, setNow] = useState<number | null>(null);
   const [error, setError] = useState<string | null>(null);
-  // What just happened, said in words, since the row it happened to is gone. A restored
-  // page can be opened from here.
   const [notice, setNotice] = useState<{ text: string; openId?: string } | null>(null);
   const headingRef = useRef<HTMLHeadingElement>(null);
   const emptyRef = useReturnFocus<HTMLButtonElement>(confirmEmpty);
   const today = useNow();
 
-  // Relative times are worked out in the browser, so server and client render the same.
   useEffect(() => setNow(Date.now()), []);
 
-  // Rows hide at once and stay hidden until the list catches up. After that the id is
-  // forgotten, so a page restored here and trashed again later shows up again.
   useEffect(() => {
     setHidden((prev) => {
       const present = new Set(items.map((item) => item.id));
@@ -43,7 +37,6 @@ export default function TrashView({ items, days }: { items: TrashItem[]; days: n
 
   const visible = items.filter((item) => !hidden.has(item.id));
 
-  /** Focus goes to the row that takes this one's place, or to the heading. */
   const focusAfter = (id: string | null) => {
     requestAnimationFrame(() => {
       const next = id ? document.querySelector<HTMLElement>(`[data-trash-id="${id}"] [data-restore]`) : null;
@@ -106,7 +99,6 @@ export default function TrashView({ items, days }: { items: TrashItem[]; days: n
             <h1 ref={headingRef} tabIndex={-1} className="mb-2 text-4xl font-bold tracking-tight outline-none">
               Trash
             </h1>
-            {/* "pretty" keeps the last word from wrapping onto a line of its own. */}
             <p className="text-muted-foreground [text-wrap:pretty]">
               {backend.demo
                 ? `Deleted pages wait here for ${days} days, or until you reset the demo.`
@@ -131,7 +123,6 @@ export default function TrashView({ items, days }: { items: TrashItem[]; days: n
             ))}
         </div>
 
-        {/* Always mounted, so a screen reader hears each notice as it arrives. */}
         <p aria-live="polite" className={notice ? "mb-4 text-sm text-muted-foreground" : "sr-only"}>
           {notice?.text}
           {notice?.openId && (

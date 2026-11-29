@@ -12,13 +12,10 @@ const ERRORS: Record<string, string> = {
   origin: "That request came from somewhere else. Try again from this page.",
 };
 
-// A plain form posting to the /session route handler, so it also works
-// without JavaScript.
 export default function LoginForm({ next, error }: { next: string; error?: string }) {
   const [pending, setPending] = useState(false);
   const [shown, setShown] = useState(false);
   const field = useRef<HTMLInputElement>(null);
-  // Focus the field on a computer, but not on a phone, where that raises the keyboard at once.
   useEffect(() => {
     if (!matchMedia("(pointer: coarse)").matches) field.current?.focus();
   }, []);
@@ -39,7 +36,6 @@ export default function LoginForm({ next, error }: { next: string; error?: strin
             autoComplete="current-password"
             aria-invalid={message ? true : undefined}
             aria-describedby={message ? "login-error" : undefined}
-            // 16px on touch screens: iOS zooms the page into any smaller field.
             className="pr-11 [@media(pointer:coarse)]:text-base"
           />
           <button

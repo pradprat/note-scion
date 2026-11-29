@@ -1,8 +1,3 @@
-/**
- * The icon picker's emoji (src/lib/emoji.ts):
- *
- *   bun test
- */
 import { describe, expect, test } from "bun:test";
 import { EMOJI_GROUPS, RESULTS, searchEmoji } from "@/lib/emoji";
 
@@ -15,7 +10,6 @@ describe("emoji", () => {
         expect(emoji).not.toContain(" ");
         expect(/\p{Extended_Pictographic}|\p{Regional_Indicator}|⃣/u.test(emoji)).toBe(true);
         expect([...new Intl.Segmenter().segment(emoji)]).toHaveLength(1);
-        // src/app/actions.ts refuses icons longer than 16.
         expect(emoji.length).toBeLessThanOrEqual(16);
         expect(words.trim()).not.toBe("");
       }
@@ -40,8 +34,6 @@ describe("emoji", () => {
   test("a search's matches come as one group, best first", () => {
     const hearts = searchEmoji("heart");
     expect(hearts.map((g) => g.name)).toEqual([RESULTS]);
-    // ❤️ is a "heart" first; 😍 is "love heart eyes", and 🩺 a "health" thing that only
-    // starts with "he", so neither leads.
     expect(emojiOf(hearts)[0]).toBe("❤️");
     expect(emojiOf(hearts).indexOf("❤️")).toBeLessThan(emojiOf(hearts).indexOf("😍"));
     expect(emojiOf(searchEmoji("write"))).toContain("✍️");

@@ -2,33 +2,18 @@ import { InputRule, Node, mergeAttributes, type JSONContent, type MarkdownToken 
 import { Fragment, type Node as PMNode } from "@tiptap/pm/model";
 import { TextSelection } from "@tiptap/pm/state";
 
-/** What a toggle's summary line looks like: plain text, or Heading 1 to 3. */
 export type ToggleLevel = 0 | 1 | 2 | 3;
 
 declare module "@tiptap/core" {
   interface Commands<ReturnType> {
     toggle: {
-      /** Makes the paragraph or heading holding the cursor into a toggle; its text becomes the summary. */
       wrapInToggle: (level: ToggleLevel) => ReturnType;
-      /**
-       * Adds a toggle: in place of the empty line holding the cursor, or after the line
-       * when it has text.
-       */
       insertToggle: (level: ToggleLevel) => ReturnType;
-      /**
-       * Undoes the toggle around the cursor: its summary becomes a line again (a heading for
-       * a toggle heading) and the blocks inside follow it.
-       */
       unwrapToggle: () => ReturnType;
     };
   }
 }
 
-/**
- * The line that stays visible when a toggle is closed. Its own node, rather than a
- * paragraph or heading, so the heading look is a property of the toggle (`level`) and a
- * stray "# " typed in it can't turn it into something a toggle can't open and close.
- */
 export const ToggleSummary = Node.create({
   name: "toggleSummary",
   content: "inline*",
@@ -49,11 +34,6 @@ const SUMMARY = /^\s*<summary(?:\s[^>]*)?>([\s\S]*?)<\/summary>[ \t]*/i;
 const FENCE = /^ {0,3}(`{3,}|~{3,})/;
 const TAG = /<(\/?)details(?=[\s>])/gi;
 
-/**
- * Where the `<details>` that opens at `from` closes: the index its closing line starts at
- * and the index just past that line. Counts nested `<details>` and skips fenced code, so a
- * code block that shows `</details>` doesn't end the toggle early.
- */
 function findClose(src: string, from: number): { bodyEnd: number; end: number } | null {
   let depth = 1;
   let fence: string | null = null;
@@ -77,7 +57,6 @@ function findClose(src: string, from: number): { bodyEnd: number; end: number } 
           continue;
         }
         depth--;
-        // A closing tag counts when nothing else follows it on its line.
         const after = line.slice(tag.index + tag[0].length).replace(/^[^>]*>/, "");
         if (depth === 0 && after.trim() === "") {
           return { bodyEnd: lineStart, end: next === -1 ? src.length : next + 1 };
@@ -91,33 +70,15 @@ function findClose(src: string, from: number): { bodyEnd: number; end: number } 
   return null;
 }
 
-/** A summary's text as it goes inside `<summary>`: one line, and a leading `#` escaped. */
 function summaryText(text: string, level: ToggleLevel): string {
-  // The serializer already writes a literal `<` as `&lt;`, so text can't close the tag.
   const oneLine = text.replace(/\s*\n\s*/g, " ").trim();
   if (level) return `${"#".repeat(level)} ${oneLine}`.trim();
   return oneLine.startsWith("#") ? `\\${oneLine}` : oneLine;
 }
 
-/** True when a block is only an empty paragraph, the placeholder body of a toggle with nothing in it. */
 const isEmptyParagraph = (node: JSONContent | undefined) =>
   node?.type === "paragraph" && !node.content?.length;
 
-/**
- * A block that opens and closes: a summary line, and blocks of any kind inside it
- * (including more toggles). Whether it is open is saved with the page.
- *
- * In Markdown it is HTML, which GitHub and most viewers already show as a toggle:
- *
- *     <details open><summary>## Heading toggle</summary>
- *
- *     Any blocks, as Markdown.
- *
- *     </details>
- *
- * `open` is present while it is open. A summary that starts with `#`, `##` or `###` and a
- * space makes it a toggle heading of that level; otherwise it is a plain toggle.
- */
 export const Toggle = Node.create({
   name: "toggle",
   group: "block",
@@ -156,7 +117,6 @@ export const Toggle = Node.create({
   markdownTokenizer: {
     name: "toggle",
     level: "block",
-    // Without its own `start`, @tiptap/markdown probes with a throwaway lexer (see page-link.ts).
     start: (src) => /^ {0,3}<details[\s>]/im.exec(src)?.index ?? -1,
     tokenize(src, _tokens, lexer) {
       const open = OPEN_TAG.exec(src);
@@ -175,7 +135,6 @@ export const Toggle = Node.create({
         level: heading ? heading[1].length : 0,
         open: /(?:^|\s)open(?:[\s=]|$)/i.test(open[1]),
         summaryTokens: lexer.inlineTokens(title.trim()),
-        // The blank lines around the body are the syntax, not empty paragraphs.
         tokens: lexer.blockTokens(src.slice(at, close.bodyEnd).replace(/^\n+|\s+$/g, "")),
       } satisfies MarkdownToken;
     },
@@ -183,7 +142,6 @@ export const Toggle = Node.create({
 
   parseMarkdown: (token, helpers) => {
     const parseBlocks = helpers.parseBlockChildren ?? helpers.parseChildren;
-    // Inside a list item or quote marked lexes loose lines as bare "text", not paragraphs.
     const body = parseBlocks((token.tokens ?? []).map((t) => (t.type === "text" ? { ...t, type: "paragraph" } : t)));
     const title = helpers.parseInline(token.summaryTokens ?? []);
     return helpers.createNode("toggle", { level: token.level as number, open: token.open as boolean }, [
@@ -202,7 +160,6 @@ export const Toggle = Node.create({
   },
 
   addCommands() {
-    // A toggle takes the place of a paragraph or heading: look for where it fits.
     const build = (state: { schema: PMNode["type"]["schema"] }, level: ToggleLevel, summary: Fragment, body?: Fragment) => {
       const { toggle, toggleSummary, paragraph } = state.schema.nodes;
       return toggle.create({ level, open: true }, [
@@ -227,7 +184,6 @@ export const Toggle = Node.create({
           if (!parent.canReplaceWith($from.index(-1), $from.indexAfter(-1), toggle.type)) return false;
           if (dispatch) {
             tr.replaceWith($from.before(), $from.after(), toggle);
-            // The cursor goes where it was in the text, now in the summary.
             tr.setSelection(TextSelection.create(tr.doc, $from.before() + 2 + $from.parentOffset));
             dispatch(tr.scrollIntoView());
           }
@@ -239,8 +195,6 @@ export const Toggle = Node.create({
         ({ state, tr, dispatch, commands }) => {
           const block = textBlock(state);
           if (!block) return false;
-          // An empty line is replaced; where it can't be (the first line of a list item),
-          // the toggle goes in after it.
           if (block.content.size === 0 && commands.wrapInToggle(level)) return true;
           const { $from } = state.selection;
           const toggle = build(state, level, Fragment.empty);
@@ -271,7 +225,6 @@ export const Toggle = Node.create({
           toggle.forEach((child, _offset, index) => {
             if (index > 0) body.push(child);
           });
-          // The placeholder line of a toggle with nothing in it goes with the toggle.
           const empty = body.length === 1 && body[0].type === paragraph && body[0].content.size === 0;
           const blocks = Fragment.from(empty ? [line] : [line, ...body]);
           const index = $from.index(depth - 1);
@@ -279,7 +232,6 @@ export const Toggle = Node.create({
           if (dispatch) {
             const start = $from.before(depth);
             tr.replaceWith(start, start + toggle.nodeSize, blocks);
-            // The cursor goes to the end of the line that was the summary.
             tr.setSelection(TextSelection.create(tr.doc, start + 1 + line.content.size));
             dispatch(tr.scrollIntoView());
           }
@@ -289,8 +241,6 @@ export const Toggle = Node.create({
   },
 
   addInputRules() {
-    // "> " is a toggle, and "# >", "## >", "### >" a toggle heading: the "# " has already
-    // made a heading by the time the ">" is typed, so the rule reads its level from it.
     return [
       new InputRule({
         find: /^>\s$/,

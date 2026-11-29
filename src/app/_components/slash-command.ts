@@ -8,31 +8,17 @@ import SlashMenu, { filterSlashItems, type SlashItem, type SlashMenuHandle } fro
 type Props = SuggestionProps<SlashItem, SlashItem>;
 type ClientRect = SuggestionProps<unknown>["clientRect"];
 
-/** Lets other key handlers stand aside while the menu is open. */
 export const slashKey = new PluginKey<{ active?: boolean }>("slashCommand");
 
 type Side = "bottom" | "top";
-const GAP = 6; // between the line and the menu
-const EDGE = 8; // kept clear at the screen's edges
+const GAP = 6;
+const EDGE = 8;
 
-/**
- * Hangs a suggestion menu below the text being typed, or above it when it doesn't fit
- * below and there is more room above, and never over the line itself. It keeps that side
- * while it fits there. Its height is capped at the room on that side (as `--menu-max-h`,
- * for the menu's scrolling list).
- *
- * The side is chosen from the list's full height, not its capped height: otherwise a
- * menu first measured while React was still filling it in (0px tall, so "fits below")
- * gets capped to the room below and then keeps "fitting" there. It is placed again when
- * its content renders or changes size and when the page scrolls. The room is measured
- * in the visual viewport, so a phone's on-screen keyboard counts.
- */
 export function floatMenu(element: HTMLElement, scrollContext: Element) {
   let clientRect: ClientRect = null;
   let last = new DOMRect();
   let side: Side | null = null;
   element.classList.add("notes-float-menu");
-  // The caret's rect; the last one we had, while the suggestion is being torn down.
   const reference = {
     contextElement: scrollContext,
     getBoundingClientRect: () => (last = clientRect?.() ?? last),
@@ -51,11 +37,9 @@ export function floatMenu(element: HTMLElement, scrollContext: Element) {
     const room = (s: Side) => (s === "bottom" ? below : above);
     const fits = (s: Side) => full <= room(s);
     const preferred: Side = fits("bottom") || below >= above ? "bottom" : "top";
-    // Once open, stay on that side while the list fits there, so filtering it down to a
-    // few items doesn't make it jump across the line mid-word. Move only to more room.
     let next = side ?? preferred;
     if (side && !fits(side) && room(preferred) > room(side)) next = preferred;
-    if (full > 0) side = next; // not settled while React is still filling it in
+    if (full > 0) side = next;
     element.style.setProperty("--menu-max-h", `${Math.max(96, Math.floor(room(next)))}px`);
     element.dataset.side = next;
 
@@ -75,7 +59,6 @@ export function floatMenu(element: HTMLElement, scrollContext: Element) {
       clientRect = rect;
       if (stop) return place();
       const stopFollowing = autoUpdate(reference, element, place);
-      // A phone keyboard opening resizes the visual viewport, not the window.
       const view = window.visualViewport;
       view?.addEventListener("resize", place);
       view?.addEventListener("scroll", place);
@@ -92,7 +75,6 @@ export function floatMenu(element: HTMLElement, scrollContext: Element) {
   };
 }
 
-/** Notion-style "/" menu for inserting blocks. */
 export const SlashCommand = Extension.create({
   name: "slashCommand",
 
@@ -102,8 +84,6 @@ export const SlashCommand = Extension.create({
         editor: this.editor,
         pluginKey: slashKey,
         char: "/",
-        // Not inside code, where "/" is just a character, and not in a toggle's summary,
-        // which can only hold text.
         allow: ({ state }) => {
           const parent = state.selection.$from.parent;
           return !parent.type.spec.code && parent.type.name !== "toggleSummary";

@@ -36,11 +36,9 @@ const SIDEBAR_COOKIE_NAME = "sidebar_state"
 const SIDEBAR_COOKIE_MAX_AGE = 60 * 60 * 24 * 7
 const SIDEBAR_WIDTH_MOBILE = "18rem"
 const SIDEBAR_WIDTH_ICON = "3rem"
-// Mod+B is bold in the notes editor, so the sidebar toggles on Mod+\ instead.
 const SIDEBAR_KEYBOARD_SHORTCUT = "\\"
 
 const SIDEBAR_WIDTH_COOKIE_MAX_AGE = 60 * 60 * 24 * 365
-/** How far one arrow key press moves the resize handle, in px. */
 const SIDEBAR_WIDTH_STEP = 16
 
 type SidebarContextProps = {
@@ -51,11 +49,8 @@ type SidebarContextProps = {
   setOpenMobile: (open: boolean) => void
   isMobile: boolean
   toggleSidebar: () => void
-  /** Desktop width in px. */
   width: number
-  /** Sets the width (clamped) without remembering it. */
   setWidth: (width: number) => void
-  /** Sets the width and remembers it in the cookie. */
   commitWidth: (width: number) => void
   resizing: boolean
   setResizing: (resizing: boolean) => void
@@ -76,7 +71,6 @@ const SidebarProvider = React.forwardRef<
   HTMLDivElement,
   React.ComponentProps<"div"> & {
     defaultOpen?: boolean
-    /** Desktop width in px, e.g. from the sidebar_width cookie. */
     defaultWidth?: number
     open?: boolean
     onOpenChange?: (open: boolean) => void
@@ -98,8 +92,6 @@ const SidebarProvider = React.forwardRef<
     const isMobile = useIsMobile()
     const [openMobile, setOpenMobile] = React.useState(false)
 
-    // This is the internal state of the sidebar.
-    // We use openProp and setOpenProp for control from outside the component.
     const [_open, _setOpen] = React.useState(defaultOpen)
     const open = openProp ?? _open
     const setOpen = React.useCallback(
@@ -111,7 +103,6 @@ const SidebarProvider = React.forwardRef<
           _setOpen(openState)
         }
 
-        // This sets the cookie to keep the sidebar state.
         document.cookie = `${SIDEBAR_COOKIE_NAME}=${openState}; path=/; max-age=${SIDEBAR_COOKIE_MAX_AGE}`
       },
       [setOpenProp, open]
@@ -129,14 +120,12 @@ const SidebarProvider = React.forwardRef<
       document.cookie = `${SIDEBAR_WIDTH_COOKIE_NAME}=${next}; path=/; max-age=${SIDEBAR_WIDTH_COOKIE_MAX_AGE}`
     }, [])
 
-    // Helper to toggle the sidebar.
     const toggleSidebar = React.useCallback(() => {
       return isMobile
         ? setOpenMobile((open) => !open)
         : setOpen((open) => !open)
     }, [isMobile, setOpen, setOpenMobile])
 
-    // Adds a keyboard shortcut to toggle the sidebar.
     React.useEffect(() => {
       const handleKeyDown = (event: KeyboardEvent) => {
         if (
@@ -152,8 +141,6 @@ const SidebarProvider = React.forwardRef<
       return () => window.removeEventListener("keydown", handleKeyDown)
     }, [toggleSidebar])
 
-    // We add a state so that we can do data-state="expanded" or "collapsed".
-    // This makes it easier to style the sidebar with Tailwind classes.
     const state = open ? "expanded" : "collapsed"
 
     const contextValue = React.useMemo<SidebarContextProps>(
@@ -256,8 +243,6 @@ const Sidebar = React.forwardRef<
           <SheetContent
             data-sidebar="sidebar"
             data-mobile="true"
-            // Quicker than the sheet's default 500ms ease-in-out, and settling rather than
-            // easing in. With reduced motion it fades instead of sliding.
             className={cn(
               "w-[--sidebar-width] bg-sidebar p-0 text-sidebar-foreground [&>button]:hidden",
               "ease-drawer data-[state=closed]:duration-200 data-[state=open]:duration-300",
@@ -290,12 +275,9 @@ const Sidebar = React.forwardRef<
         data-variant={variant}
         data-side={side}
       >
-        {/* This is what handles the sidebar gap on desktop */}
         <div
           className={cn(
-            // Folding away is quicker than coming back. Reduced motion: no sliding.
             "relative w-[--sidebar-width] bg-transparent transition-[width] duration-260 ease-drawer group-data-[state=collapsed]:duration-180 motion-reduce:transition-none",
-            // While the edge is dragged, the width follows the pointer with no easing.
             "group-data-[resizing=true]/sidebar-wrapper:transition-none",
             "group-data-[collapsible=offcanvas]:w-0",
             "group-data-[side=right]:rotate-180",
@@ -306,13 +288,11 @@ const Sidebar = React.forwardRef<
         />
         <div
           className={cn(
-            // Slides on transform rather than left/right, in step with the gap above.
             "fixed inset-y-0 z-10 hidden h-svh w-[--sidebar-width] transition-[transform,width] duration-260 ease-drawer group-data-[state=collapsed]:duration-180 motion-reduce:transition-none md:flex",
             "group-data-[resizing=true]/sidebar-wrapper:transition-none",
             side === "left"
               ? "left-0 group-data-[collapsible=offcanvas]:-translate-x-full"
               : "right-0 group-data-[collapsible=offcanvas]:translate-x-full",
-            // Adjust the padding for floating and inset variants.
             variant === "floating" || variant === "inset"
               ? "p-2 group-data-[collapsible=icon]:w-[calc(var(--sidebar-width-icon)_+_theme(spacing.4)_+2px)]"
               : "group-data-[collapsible=icon]:w-[--sidebar-width-icon] group-data-[side=left]:border-r group-data-[side=right]:border-l",
@@ -322,7 +302,6 @@ const Sidebar = React.forwardRef<
         >
           <div
             data-sidebar="sidebar"
-            // The contents fade as the panel goes, so it leaves as one sheet of paper.
             className="flex h-full w-full flex-col bg-sidebar transition-opacity duration-260 ease-drawer group-data-[collapsible=offcanvas]:opacity-0 group-data-[state=collapsed]:duration-180 group-data-[variant=floating]:rounded-lg group-data-[variant=floating]:border group-data-[variant=floating]:border-sidebar-border group-data-[variant=floating]:shadow"
           >
             {children}
@@ -389,17 +368,11 @@ const SidebarRail = React.forwardRef<
 })
 SidebarRail.displayName = "SidebarRail"
 
-/**
- * The desktop sidebar's right edge: drag it to resize, double-click (or Enter) to go back
- * to the default width. From the keyboard it's a separator the arrow keys move.
- * Assumes a left sidebar flush with the window's left edge (the "sidebar" variant).
- */
 const SidebarResizeHandle = React.forwardRef<
   HTMLDivElement,
   React.ComponentProps<"div">
 >(({ className, ...props }, ref) => {
   const { width, setWidth, commitWidth, resizing, setResizing } = useSidebar()
-  // Set while a drag is under way: puts the page's cursor and text selection back.
   const restoreBody = React.useRef<(() => void) | null>(null)
 
   const stop = () => {
@@ -410,7 +383,6 @@ const SidebarResizeHandle = React.forwardRef<
     commitWidth(width)
   }
 
-  // A drag cut short by unmounting still puts the cursor back.
   React.useEffect(() => () => restoreBody.current?.(), [])
 
   const onKeyDown = (event: React.KeyboardEvent<HTMLDivElement>) => {
@@ -466,7 +438,6 @@ const SidebarResizeHandle = React.forwardRef<
       onKeyDown={onKeyDown}
       className={cn(
         "absolute inset-y-0 -right-1 z-20 hidden w-2 cursor-col-resize touch-none outline-none md:block",
-        // A thin line over the border shows on hover, focus and while dragging.
         "after:absolute after:inset-y-0 after:left-1/2 after:w-0.5 after:-translate-x-1/2 after:transition-colors after:duration-120",
         "hover:after:bg-sidebar-border focus-visible:after:bg-sidebar-ring data-[resizing=true]:after:bg-sidebar-ring",
         className
@@ -624,7 +595,6 @@ const SidebarGroupAction = React.forwardRef<
       data-sidebar="group-action"
       className={cn(
         "absolute right-3 top-3.5 flex aspect-square w-5 items-center justify-center rounded-md p-0 text-sidebar-foreground outline-none ring-sidebar-ring transition-transform hover:bg-sidebar-accent hover:text-sidebar-accent-foreground focus-visible:ring-2 [&>svg]:size-4 [&>svg]:shrink-0",
-        // Increases the hit area of the button on mobile.
         "after:absolute after:-inset-2 after:md:hidden",
         "group-data-[collapsible=icon]:hidden",
         className
@@ -770,7 +740,6 @@ const SidebarMenuAction = React.forwardRef<
       data-sidebar="menu-action"
       className={cn(
         "absolute right-1 top-1.5 flex aspect-square w-5 items-center justify-center rounded-md p-0 text-sidebar-foreground outline-none ring-sidebar-ring transition-transform hover:bg-sidebar-accent hover:text-sidebar-accent-foreground focus-visible:ring-2 peer-hover/menu-button:text-sidebar-accent-foreground [&>svg]:size-4 [&>svg]:shrink-0",
-        // Increases the hit area of the button on mobile.
         "after:absolute after:-inset-2 after:md:hidden",
         "peer-data-[size=sm]/menu-button:top-1",
         "peer-data-[size=default]/menu-button:top-1.5",
@@ -813,7 +782,6 @@ const SidebarMenuSkeleton = React.forwardRef<
     showIcon?: boolean
   }
 >(({ className, showIcon = false, ...props }, ref) => {
-  // Random width between 50 to 90%.
   const width = React.useMemo(() => {
     return `${Math.floor(Math.random() * 40) + 50}%`
   }, [])

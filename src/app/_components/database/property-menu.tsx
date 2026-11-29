@@ -49,11 +49,9 @@ export const PROPERTY_ICONS: Record<PropertyType, LucideIcon> = {
 
 const GROUP_LABELS: Record<StatusGroup, string> = { todo: "To do", doing: "In progress", done: "Done" };
 
-/** A menu button: icon and words, 32px (40px for a finger). */
 const ITEM =
   "flex h-8 w-full items-center gap-2 rounded-sm px-2 text-left text-sm hover:bg-accent hover:text-accent-foreground focus-visible:bg-accent focus-visible:outline-none [@media(pointer:coarse)]:h-10";
 
-/** A name that is kept when you press Enter or leave the field, not on every letter: renaming moves the cells under it. */
 function NameField({
   value,
   onCommit,
@@ -85,7 +83,6 @@ function NameField({
       onKeyDown={(event) => {
         if (event.key === "Enter") {
           event.preventDefault();
-          // Kept in the field: leaving it would drop the keyboard out of the open menu.
           commit();
         } else if (event.key === "Escape") {
           setDraft(value);
@@ -109,8 +106,6 @@ function OptionRow({
   const option = property.options![index];
   const last = property.options!.length - 1;
   const icon = "flex h-8 w-6 shrink-0 items-center justify-center rounded text-muted-foreground hover:bg-accent hover:text-foreground disabled:opacity-30 disabled:hover:bg-transparent [@media(pointer:coarse)]:h-10 [@media(pointer:coarse)]:w-8";
-  // After a move the row is drawn at its new place, and an arrow that can't go further is
-  // disabled: focus goes to the arrow that was pressed, or the other one, once that is done.
   const arrows = useRef<{ up: HTMLButtonElement | null; down: HTMLButtonElement | null }>({ up: null, down: null });
   const pressed = useRef<"up" | "down" | null>(null);
   useEffect(() => {
@@ -194,10 +189,6 @@ function OptionRow({
   );
 }
 
-/**
- * What a column header opens: its name, its options (select and status), and delete.
- * `children` is the header's button.
- */
 export function PropertyMenu({
   property,
   apply,
@@ -206,7 +197,6 @@ export function PropertyMenu({
 }: {
   property: DbProperty;
   apply: (change: (db: DatabaseData) => DatabaseData) => void;
-  /** Called with the old and the new name once a rename is made (the new one may differ from what was typed). */
   onRenamed?: (from: string, to: string) => void;
   children: ReactNode;
 }) {
@@ -327,7 +317,6 @@ function NewOption({
   );
 }
 
-/** The "+" at the end of the header: pick a type, with an optional name, and the column appears. */
 export function AddPropertyMenu({
   apply,
   children,

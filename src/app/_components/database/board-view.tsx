@@ -19,25 +19,17 @@ import type { Apply } from "./table-view";
 
 interface Drop {
   column: string | null;
-  /** The card the dragged one would land above; null for the end of the column. */
   before: string | null;
 }
 
-/**
- * The rows as cards in columns, one column for each option of a select or status
- * property. A card moves by dragging it (with a mouse) or by its "Move to" menu, which
- * is a native select: it works from the keyboard and on a phone, where drag doesn't.
- */
 export function BoardView({ db, apply, openRow }: { db: DatabaseData; apply: Apply; openRow: (id: string) => void }) {
   const root = useRef<HTMLDivElement>(null);
-  /** The card whose "Move to" menu gets focus back once it is drawn in its new column. */
   const refocus = useRef<string | null>(null);
   const dragging = useRef<string | null>(null);
   const [lifted, setLifted] = useState<string | null>(null);
   const [drop, setDrop] = useState<Drop | null>(null);
   const property = groupProperty(db);
 
-  // Whether columns lie past the right edge: they fade out there, so it reads as scrollable.
   const [moreRight, setMoreRight] = useState(false);
   const measure = () => {
     const el = root.current;
@@ -88,7 +80,6 @@ export function BoardView({ db, apply, openRow }: { db: DatabaseData; apply: App
     openRow(id);
   };
 
-  /** The card under the pointer: the dragged one lands above the first card whose middle is below it. */
   const target = (event: DragEvent<HTMLElement>, column: string | null): Drop => {
     const cards = Array.from(event.currentTarget.querySelectorAll<HTMLElement>("[data-card]"));
     const next = cards.find((card) => {
@@ -117,9 +108,7 @@ export function BoardView({ db, apply, openRow }: { db: DatabaseData; apply: App
           onDragStart={(event) => {
             dragging.current = row.id;
             event.dataTransfer.effectAllowed = "move";
-            // Firefox won't start a drag without data.
             event.dataTransfer.setData("text/plain", name);
-            // Changing the card in the same tick can end the drag before it starts.
             setTimeout(() => dragging.current === row.id && setLifted(row.id));
           }}
           onDragEnd={clear}
@@ -155,7 +144,6 @@ export function BoardView({ db, apply, openRow }: { db: DatabaseData; apply: App
               value={current}
               onChange={(event) => {
                 apply((now) => moveRow(now, row.id, property.name, event.target.value || null));
-                // The card is drawn again in its new column: the menu gets its focus back there.
                 refocus.current = row.id;
                 setTimeout(() => (refocus.current = null), 500);
               }}

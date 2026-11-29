@@ -7,9 +7,7 @@ import { useBackend } from "./backend";
 import { rememberOpened } from "./recent-pages";
 
 const EXPANDED_KEY = "notes:expanded";
-/** How long the "Moved to trash · Undo" toast stays up. */
 const UNDO_WINDOW = 6000;
-/** Least time between two background refreshes when the tab regains focus. */
 const REFRESH_GAP = 5000;
 
 export interface PendingDelete {
@@ -23,17 +21,12 @@ interface NotesContextValue {
   childrenOf: (parentId: string | null) => NoteNode[];
   ancestorsOf: (id: string) => NoteNode[];
   patchNode: (id: string, patch: Partial<Pick<NoteNode, "title" | "icon">>) => void;
-  /** Makes a page and adds it to the tree, without opening it. */
   createPage: (parentId: string | null, title?: string) => Promise<NoteNode>;
-  /** Makes a page and opens it. */
   addPage: (parentId: string | null, title?: string) => Promise<void>;
-  /** Sends the page and its sub-pages to the trash; undoable from the toast. */
   removePage: (id: string) => void;
   pendingDelete: PendingDelete | null;
   undoDelete: () => void;
-  /** Re-parents a page into an exact slot (the sidebar's drag and drop). */
   movePage: (id: string, parentId: string | null, position: number) => void;
-  /** Ids of the page and everything under it. */
   subtreeOf: (id: string) => Set<string>;
   isExpanded: (id: string) => boolean;
   toggleExpanded: (id: string) => void;
@@ -60,7 +53,6 @@ function writeExpanded(ids: Set<string>) {
   try {
     localStorage.setItem(EXPANDED_KEY, JSON.stringify(Array.from(ids)));
   } catch {
-    // Private mode or blocked storage: expansion just won't survive a reload.
   }
 }
 
@@ -72,7 +64,6 @@ export function NotesProvider({
   children,
 }: {
   initialTree: NoteNode[];
-  /** The open page. Taken from the route's [id] when not given (the demo passes it). */
   activeId?: string | null;
   children: React.ReactNode;
 }) {
@@ -82,8 +73,6 @@ export function NotesProvider({
   const params = useParams<{ id?: string }>();
   const activeId = openId !== undefined ? openId : (params?.id ?? null);
 
-  // The client copy is authoritative between server renders; take a fresh server tree
-  // whenever the layout re-renders with one.
   const [tree, setTree] = useState(initialTree);
   const [serverTree, setServerTree] = useState(initialTree);
   if (initialTree !== serverTree) {
@@ -91,7 +80,6 @@ export function NotesProvider({
     setTree(initialTree);
   }
 
-  // The last page sent to the trash, while its undo toast is up.
   const [pendingDelete, setPendingDelete] = useState<Pending | null>(null);
   const toastTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
@@ -131,12 +119,10 @@ export function NotesProvider({
     });
   }, []);
 
-  // Remembered for the quick switcher, which offers recent pages first.
   useEffect(() => {
     if (activeId) rememberOpened(backend.demo, activeId);
   }, [activeId, backend.demo]);
 
-  // Keep the active page visible in the sidebar.
   useEffect(() => {
     if (!activeId) return;
     const hidden = ancestorsOf(activeId).filter((node) => !expanded.has(node.id));
@@ -145,8 +131,6 @@ export function NotesProvider({
     }
   }, [activeId, ancestorsOf, expanded, setExpandedPersisted]);
 
-  // Pages change from outside too (Claude over MCP, another tab). Coming back to the tab
-  // re-reads the tree and the open page; the page view decides what to do with a newer copy.
   useEffect(() => {
     let last = Date.now();
     const refresh = () => {
@@ -169,7 +153,6 @@ export function NotesProvider({
   const createPage = useCallback(
     async (parentId: string | null, title?: string) => {
       const node = await backend.createPage(parentId, title);
-      // The new tree may already hold it (the demo store updates the tree as it writes).
       setTree((prev) => (prev.some((other) => other.id === node.id) ? prev : [...prev, node]));
       if (parentId) setExpandedPersisted((prev) => new Set(prev).add(parentId));
       return node;
@@ -222,7 +205,6 @@ export function NotesProvider({
       }
 
       backend.trashPage(id).catch(() => {
-        // Nothing was trashed: put the pages back and drop the toast.
         setTree((prev) => [...prev, ...removed.filter((r) => !prev.some((p) => p.id === r.id))]);
         setPendingDelete(null);
         reload();

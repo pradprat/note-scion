@@ -2,12 +2,6 @@
 @tailwind components;
 @tailwind utilities;
 
-/* Theme: a five-step cool slate scale.
-     #0B0D10  216 18.5% 5.3%     #171C22  212.7 19.3% 11.2%    #2A333D  211.6 18.4% 20.2%
-     #5D6F82  210.8 16.6% 43.7%  #E7EEF5  210 41.2% 93.3%
-   Dark mode is the scale as is. Light mode runs it the other way, on white. On :root so
-   dialogs, popovers and toasts that Radix portals into <body> get it too. A tool used at
-   any hour, so it follows the system setting. */
 :root {
   --background: 0 0% 100%;
   --foreground: 216 18.5% 5.3%;
@@ -20,20 +14,14 @@
   --secondary: 210 41.2% 93.3%;
   --secondary-foreground: 212.7 19.3% 11.2%;
   --muted: 210 41.2% 93.3%;
-  /* #5D6F82: 5.2:1 on white, 4.4:1 on the sidebar. */
   --muted-foreground: 210.8 16.6% 43.7%;
   --accent: 210 41.2% 93.3%;
   --accent-foreground: 212.7 19.3% 11.2%;
-  /* #DC2626: 4.8:1 as text on white, and white on it as a button fill. */
   --destructive: 0 72.2% 50.6%;
   --destructive-foreground: 0 0% 100%;
-  /* Between #E7EEF5 and #5D6F82, so lines still show against the #E7EEF5 sidebar. */
   --border: 210 28% 87%;
-  /* Text field outlines: Slate Pencil, 5.2:1 on white. A field's edge is the only thing
-     that shows where to type, so it needs 3:1 (WCAG 1.4.11); the hairline doesn't. */
   --input: 210.8 16.6% 43.7%;
   --ring: 210.8 16.6% 43.7%;
-  /* Behind dialogs: Night Ink, in both modes. */
   --scrim: 216 18.5% 5.3%;
   --radius: 0.5rem;
   --sidebar-background: 210 41.2% 93.3%;
@@ -52,7 +40,6 @@
     --foreground: 210 41.2% 93.3%;
     --card: 216 18.5% 5.3%;
     --card-foreground: 210 41.2% 93.3%;
-    /* Popovers sit one step up so they lift off the page. */
     --popover: 212.7 19.3% 11.2%;
     --popover-foreground: 210 41.2% 93.3%;
     --primary: 210 41.2% 93.3%;
@@ -60,20 +47,12 @@
     --secondary: 211.6 18.4% 20.2%;
     --secondary-foreground: 210 41.2% 93.3%;
     --muted: 212.7 19.3% 11.2%;
-    /* #5D6F82 itself reads at ~3.8:1 here, too faint for small text, so the grey text is
-       a lighter tint of the same hue (~7:1 on the page, ~4.6:1 on #2A333D). #5D6F82
-       stays on as the focus ring. */
     --muted-foreground: 211 17% 62%;
-    /* Hover and selected rows: #2A333D, which shows on both the page and #171C22. */
     --accent: 211.6 18.4% 20.2%;
     --accent-foreground: 210 41.2% 93.3%;
-    /* Stock shadcn uses 0 62.8% 30.6% here: fine as a button fill, but error text in it
-       reads at ~2:1 on this background. This red reads at ~5:1. As a fill it takes the
-       page's ink (~5.2:1), as the primary button does in dark mode. */
     --destructive: 0 84.2% 60.2%;
     --destructive-foreground: 216 18.5% 5.3%;
     --border: 211.6 18.4% 20.2%;
-    /* Slate Pencil again: ~3.8:1 on the page, ~3.3:1 on a popover. */
     --input: 210.8 16.6% 43.7%;
     --ring: 210.8 16.6% 43.7%;
     --sidebar-background: 212.7 19.3% 11.2%;
@@ -95,14 +74,11 @@ body {
   caret-color: hsl(var(--foreground));
 }
 
-/* A thin scrollbar: in long pages and a long page tree the scroll position is information. */
 * {
   scrollbar-width: thin;
   scrollbar-color: hsl(var(--border)) transparent;
 }
 
-/* Toasts (Undo after a delete) centre on the page column, not the window, while the
-   sidebar is open beside it, so they sit under the text they're about. */
 @media (min-width: 768px) {
   .group\/sidebar-wrapper:has([data-side][data-state="expanded"]) [data-sonner-toaster][data-x-position="center"] {
     left: calc(50% + var(--sidebar-width) / 2);
@@ -171,7 +147,6 @@ body {
   margin-top: 0.15em;
 }
 
-/* To-dos */
 .notes-editor ul[data-type="taskList"] {
   list-style: none;
   padding-left: 0.1em;
@@ -186,9 +161,6 @@ body {
   margin-top: 0.3em;
   user-select: none;
 }
-/* Drawn from the slate scale rather than left to the browser, whose dark-mode box is a
-   grey square that reads as disabled. Unchecked: a Slate Pencil outline on the page.
-   Checked: filled with the text color, the tick in the page color. */
 .notes-editor ul[data-type="taskList"] li > label input {
   appearance: none;
   display: block;
@@ -223,8 +195,6 @@ body {
   min-width: 0;
 }
 @media (pointer: coarse) {
-  /* A finger needs about 40px. The box grows a little and an invisible area around it
-     does the rest, so the line doesn't get taller. */
   .notes-editor ul[data-type="taskList"] li {
     gap: 0.75em;
   }
@@ -252,9 +222,6 @@ body {
   padding-left: 1em;
 }
 
-/* Toggles: an arrow in the left gutter, and a summary line that looks like text or like
-   Heading 1 to 3. Closed, only the summary shows. The blocks inside align with the
-   summary's text, as in Notion. */
 .notes-toggle {
   --toggle-line: 1.65rem;
   position: relative;
@@ -284,7 +251,6 @@ body {
   margin-top: 0.35em;
 }
 .notes-toggle-content > summary {
-  /* A <summary> outside a <details> would draw its own marker. */
   display: block;
   list-style: none;
   min-height: 1.65em;
@@ -309,11 +275,9 @@ body {
 .notes-toggle[data-level="3"] > .notes-toggle-content > summary {
   font-size: 1.2rem;
 }
-/* While closing, the blocks stay laid out until the fold has covered them. */
 .notes-toggle[data-open="false"]:not([data-closing]) > .notes-toggle-content > :not(:first-child) {
   display: none;
 }
-/* The fold clips only while it moves (see toggle-view.ts), so focus rings show at rest. */
 .notes-toggle[data-moving] {
   overflow: clip;
 }
@@ -342,7 +306,6 @@ body {
   transform: rotate(90deg);
 }
 @media (pointer: coarse) {
-  /* Finger-sized, without making the line taller. */
   .notes-toggle-arrow::after {
     content: "";
     position: absolute;
@@ -388,8 +351,6 @@ body {
   margin: 1.2em 0;
 }
 
-/* A link in the text: the underline is the only thing that marks it, so it takes the
-   secondary ink (Slate Pencil, Lifted Pencil in dark mode), not the hairline color. */
 .notes-editor a {
   text-decoration: underline;
   text-decoration-color: hsl(var(--muted-foreground));
@@ -400,9 +361,6 @@ body {
   font-weight: 650;
 }
 
-/* Placeholder: the extension marks the empty block holding the cursor. The cursor is
-   only really there while the editor has focus; with focus in the title, the empty
-   first line stays empty. */
 .notes-editor.ProseMirror-focused .is-empty::before {
   content: attr(data-placeholder);
   float: left;
@@ -411,8 +369,6 @@ body {
   color: hsl(var(--muted-foreground));
 }
 
-/* Pictures: one per line, as wide as they are up to the page, never wider. The saved
-   width and height hold the room before the file arrives. */
 .notes-editor .notes-image {
   margin: 0.75em 0;
 }
@@ -483,7 +439,6 @@ body {
   }
 }
 
-/* Sub-page block: the page's icon and title, one line tall like the text around it. */
 .notes-editor .notes-page-link-row {
   display: flex;
   align-items: center;
@@ -530,7 +485,6 @@ body {
   text-decoration: none;
 }
 
-/* "@" date: a quiet word in the line, not a pill, so prose around it still reads. */
 .notes-editor .notes-date {
   color: hsl(var(--muted-foreground));
   white-space: nowrap;
@@ -542,8 +496,6 @@ body {
   opacity: 0.7;
 }
 
-/* The page title (title-editor.tsx). A date there is the title, so it takes the
-   title's ink and only the "@" stays quiet. "Untitled" shows whenever it's empty. */
 .notes-title .notes-date {
   white-space: nowrap;
   border-radius: 3px;
@@ -554,8 +506,6 @@ body {
   color: hsl(var(--muted-foreground));
 }
 
-/* Where the page can be edited, a date opens a calendar: say so with the pointer and
-   the usual hover fill, in the body and in the title alike. */
 .notes-editor[contenteditable="true"] .notes-date,
 .notes-title[contenteditable="true"] .notes-date {
   cursor: pointer;
@@ -582,8 +532,6 @@ body {
   border-radius: 4px;
 }
 
-/* Tables: hairline grid, header row in muted ink. A wide table scrolls sideways
-   inside its wrapper rather than pushing the page wider. */
 .notes-editor .tableWrapper {
   overflow-x: auto;
   margin: 0.6em 0;
@@ -614,12 +562,10 @@ body {
 .notes-editor td p {
   min-height: 1.5em;
 }
-/* "Type '/' for commands" is too long for a cell: an empty cell just stays empty. */
 .notes-editor th .is-empty::before,
 .notes-editor td .is-empty::before {
   content: none;
 }
-/* Cells picked by dragging across them. */
 .notes-editor .selectedCell::after {
   content: "";
   position: absolute;
@@ -631,9 +577,6 @@ body {
   outline-offset: 2px;
 }
 
-/* Block grip, placed by the DragHandle extension to the left of the block under the
-   pointer. The editor reaches into the left margin so the pointer still finds a block
-   there, on the way to its grip; the text itself does not move. */
 @media (hover: hover) {
   .notes-editor {
     margin-left: -3rem;
@@ -646,7 +589,6 @@ body {
   align-items: center;
   justify-content: center;
   width: 1.25rem;
-  /* One line of body text; other blocks below. Centres the dots on the first line. */
   height: 1.65rem;
   border-radius: 4px;
   color: hsl(var(--muted-foreground));
@@ -663,11 +605,9 @@ body {
   height: calc(1.2rem * 1.3);
 }
 .notes-drag-handle[data-block="codeBlock"] {
-  /* The block's top padding plus its first line of code. */
   height: calc(0.875rem * 1.55 + 0.875rem * 1.8);
 }
 .notes-drag-handle[data-block="horizontalRule"] {
-  /* A rule is a hairline: centre the grip on it. */
   margin-top: -0.825rem;
 }
 .notes-drag-handle:hover {
@@ -677,15 +617,12 @@ body {
 .notes-drag-handle:active {
   cursor: grabbing;
 }
-/* Touch has no hover to reveal it and no HTML drag to use it. */
 @media (hover: none) {
   .notes-drag-handle {
     display: none;
   }
 }
 
-/* What Claude changed since the owner last saved: a quiet rule in the margin, never a
-   fill or a colour. Clear of the grip, which takes the 24px next to the text. */
 .notes-claude-mark {
   position: absolute;
   left: -0.875rem;
@@ -710,7 +647,6 @@ body {
   }
 }
 
-/* What the grip under the pointer will move. */
 .notes-drag-outline {
   position: absolute;
   pointer-events: none;
@@ -742,9 +678,6 @@ body {
   }
 }
 
-/* Sidebar sub-pages grow out of their page's row and fold back into it. The rows only
-   clip while moving, so focus rings show at rest. Folding away is quicker than opening.
-   The durations match SUB_PAGES_*_MS in sidebar.tsx. */
 .sidebar-sub-pages {
   display: grid;
   grid-template-rows: 1fr;
@@ -769,9 +702,6 @@ body {
     opacity: 0;
   }
 }
-/* Menus that open from the text (/, @ and Turn into, placed by floatMenu) come out of the
-   line they belong to: a fade and a 4px drift away from it, quick enough to stay behind
-   the typing. Their side comes from data-side. */
 .notes-float-menu > :first-child {
   transform-origin: top left;
   animation: notes-menu-in 140ms cubic-bezier(0.16, 1, 0.3, 1);
@@ -797,8 +727,6 @@ body {
   }
 }
 
-/* Dialogs, popovers, tooltips and sheets (tailwindcss-animate) keep their fade under
-   reduced motion but drop the zoom and the slide. */
 @media (prefers-reduced-motion: reduce) {
   .animate-in,
   .animate-out {
@@ -811,14 +739,12 @@ body {
   }
 }
 
-/* Reduced motion: the rows appear and go at once and only fade. */
 @media (prefers-reduced-motion: reduce) {
   .sidebar-sub-pages {
     transition-property: opacity;
   }
 }
 
-/* A board wider than the page fades out on the right while columns remain there. */
 .notes-board[data-more-right] {
   -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 2.5rem), transparent);
   mask-image: linear-gradient(to right, #000 calc(100% - 2.5rem), transparent);

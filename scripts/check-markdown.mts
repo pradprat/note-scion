@@ -1,17 +1,3 @@
-/**
- * Markdown round-trip checks for the page body <-> Markdown conversion that MCP uses
- * (src/lib/markdown.ts over the shared noteExtensions in src/lib/schema.ts).
- *
- *   bun scripts/check-markdown.mts                    run the checks
- *   bun scripts/check-markdown.mts --show             also print a sample database as Markdown
- *   bun scripts/check-markdown.mts --update-baseline  rewrite the stored baseline
- *
- * The baseline (scripts/fixtures/markdown-existing.baseline.json) is what `main` produced
- * for scripts/fixtures/markdown-existing.md before toggles and databases existed. Only
- * regenerate it from a checkout where the conversion of those older node types is meant
- * to change; otherwise a diff here means existing pages would serialize differently.
- * It touches no database and reads no environment variables.
- */
 import { readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -64,7 +50,6 @@ function check(name: string, ok: boolean, detail?: string) {
 }
 const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
 
-// 1. Existing node types parse and serialize exactly as before.
 const baseline = JSON.parse(readFileSync(baselinePath, "utf8"));
 const now = existingOutput();
 check("existing types: parsed JSON equals baseline", same(now.parsed, baseline.parsed));
@@ -73,10 +58,8 @@ check(
   now.serialized === baseline.serialized,
   `--- baseline\n${baseline.serialized}\n--- now\n${now.serialized}`
 );
-// And the baseline output is stable when read again.
 check("existing types: serialize(parse(serialized)) is stable", toMarkdown(fromMarkdown(now.serialized), titleOf) === now.serialized);
 
-// 2. Toggles.
 const doc = (...content: JSONContent[]): JSONContent => ({ type: "doc", content });
 const text = (value: string, marks?: JSONContent["marks"]): JSONContent => ({ type: "text", text: value, ...(marks && { marks }) });
 const para = (...content: JSONContent[]): JSONContent => ({ type: "paragraph", ...(content.length && { content }) });
@@ -131,7 +114,6 @@ roundTrips("table inside a toggle", doc(toggle(0, true, [text("Data")], {
   ],
 })));
 
-// What Claude would naturally write.
 const hand = fromMarkdown("<details>\n<summary>Plain</summary>\n\nText.\n\n</details>\n\nAfter.");
 check("toggle: hand-written <details> without attributes parses closed", same(hand, doc(toggle(0, false, [text("Plain")], para(text("Text."))), para(text("After.")))));
 const hand2 = fromMarkdown("<details open>\n<summary>## Section</summary>\n\n- one\n- two\n\n</details>");
@@ -143,12 +125,10 @@ check("toggle: an unclosed <details> doesn't throw", Array.isArray(unclosed.cont
 const fenced = fromMarkdown("<details><summary>Code</summary>\n\n```html\n</details>\n```\n\n</details>\n\nTail");
 check("toggle: </details> inside a fenced code block doesn't close it", fenced.content?.length === 2 && fenced.content[0].content?.[1]?.type === "codeBlock");
 
-// A page with toggles keeps an appended section out of them.
 const base = doc(toggle(0, true, [text("T")], para(text("b"))));
 const appended = appendContent(base, fromMarkdown("More"));
 check("toggle: append leaves the toggle untouched", same(appended.content?.[0], base.content?.[0]) && appended.content?.length === 2);
 
-// 3. Databases.
 const database = (data: unknown): JSONContent => ({ type: "database", attrs: toAttrs(normalizeDatabase(data)) });
 const sample = {
   title: "Tasks `with` ``` backticks",
@@ -182,7 +162,6 @@ const twoDbs = doc(database(sample), toggle(0, true, [text("T")], database({ tit
 const twoBack = fromMarkdown(toMarkdown(twoDbs));
 check("database: two databases, one inside a toggle", twoBack.content?.[0]?.type === "database" && twoBack.content?.[1]?.content?.[1]?.type === "database" && same(twoBack.content?.[0], twoDbs.content?.[0]));
 
-// Claude writes a database by hand, with names that aren't options yet and no ids.
 const handWritten = fromMarkdown("```note-database\n{\"properties\":[{\"name\":\"Task\",\"type\":\"title\"},{\"name\":\"Stage\",\"type\":\"select\"}],\"rows\":[{\"cells\":{\"Task\":\"A\",\"Stage\":\"New\"}},{\"cells\":{\"Task\":\"B\",\"Stage\":\"New\",\"Nope\":\"dropped\"}}]}\n```");
 const handDb = normalizeDatabase(handWritten.content?.[0]?.attrs);
 check("database: hand-written JSON gets ids, options and a board", handDb.rows.length === 2 && handDb.rows.every((r) => r.id) && handDb.properties[1].options?.[0]?.name === "New" && handDb.views.groupBy === "Stage" && !("Nope" in handDb.rows[1].cells));
@@ -190,14 +169,12 @@ const broken = fromMarkdown("```note-database\n{ not json\n```\n\nafter");
 check("database: JSON that doesn't parse stays a code block", broken.content?.[0]?.type === "codeBlock" && broken.content[0].attrs?.language === "note-database" && broken.content[0].content?.[0]?.text === "{ not json");
 check("database: a lookalike fence with other info is untouched", fromMarkdown("```json\n{\"a\":1}\n```").content?.[0]?.type === "codeBlock");
 
-// Append never touches a database; neither does editing the text around it.
 const withDb = doc(para(text("intro")), database(sample));
 const appendedDb = appendContent(withDb, fromMarkdown("## New section\n\nMore"));
 check("database: append mode leaves the database untouched", same(appendedDb.content?.[1], withDb.content?.[1]) && appendedDb.content?.length === 4);
 const edited = fromMarkdown(toMarkdown(withDb, titleOf).replace("intro", "rewritten intro"));
 check("database: rewriting the text around it keeps the database", same(edited.content?.[1], withDb.content?.[1]));
 
-// The model's own operations stay normalized (what the editor writes is what reads back).
 const start = normalizeDatabase(sample);
 const ops: Array<[string, DatabaseData]> = [
   ["add row", addRow(start, { Name: "n" }).db],
@@ -230,11 +207,9 @@ const wild = normalizeDatabase({ properties: [{ name: "A", type: "title" }, { na
 check("database: duplicate and reserved names, repeated ids and a bad view are repaired", wild.properties.map((p) => p.name).join() === "A,A 2,A 3,__proto___" && wild.rows[0].cells.A === "5" && new Set(wild.rows.map((r) => r.id)).size === 2 && wild.views.active === "table" && wild.views.groupBy === undefined);
 check("database: nothing at all becomes an empty database", same(normalizeDatabase(null), { title: "", properties: [{ name: "Name", type: "title" }], rows: [], views: { active: "table" } }));
 
-// Bug fix: deleting a property must not hand its open menu to the next column.
 {
   const keys = createStableKeys();
   const before = ["Name", "Status", "Date", "Effort"].map((n) => keys.keyOf(n));
-  // "Date" is deleted: the columns are asked for again without it.
   const after = ["Name", "Status", "Effort"].map((n) => keys.keyOf(n));
   check("keys: deleting a property leaves the other columns' keys alone", after[0] === before[0] && after[1] === before[1] && after[2] === before[3]);
   check("keys: the column after a deleted one does not take its key", after[2] !== before[2]);
@@ -244,7 +219,6 @@ check("database: nothing at all becomes an empty database", same(normalizeDataba
   check("keys: all keys are distinct", new Set(["Name", "Status", "Hours", "Effort"].map((n) => keys.keyOf(n))).size === 4);
 }
 
-// Bug fix: a typo in a number field must never read as "clear the number".
 {
   const kind = (text: string) => parseNumberInput(text).kind;
   const value = (text: string) => { const r = parseNumberInput(text); return r.kind === "valid" ? r.value : undefined; };
@@ -258,14 +232,11 @@ check("database: nothing at all becomes an empty database", same(normalizeDataba
   check("number input: hex, Infinity and overflow are invalid", kind("0x10") === "invalid" && kind("Infinity") === "invalid" && kind("1e999") === "invalid" && kind("1,5") === "invalid");
 }
 
-// Bug fix: the option menu follows a renamed option by its position, so a rename that
-// gets a suffix ("Done" -> "Doing 2") must land at the same index.
 {
   const renamed = renameOption(start, "Status", "Done", "Doing");
   check("option rename: a taken name gets a suffix at the same index", renamed.properties[2].options?.[2]?.name === "Doing 2" && renamed.properties[2].options?.[1]?.name === "Doing");
 }
 
-// Bug fix: "/database" on the first line of a bullet or to-do item did nothing.
 {
   const schema = getSchema(noteExtensions);
   const insertAt = (docJson: JSONContent, pick: (node: PMNode) => boolean) => {

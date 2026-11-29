@@ -6,13 +6,11 @@ import { Plug, Unplug } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import type { Connection } from "@/lib/oauth";
 
-/** Taller buttons where the pointer is a finger. */
 const COARSE = "[@media(pointer:coarse)]:h-10";
 import { disconnectAppAction } from "../actions";
 import { ago } from "./time";
 import TopBar from "./top-bar";
 
-/** "claude.ai" for https://claude.ai/api/mcp/auth_callback; custom schemes as written. */
 function returnsTo(uris: string[]): string {
   const hosts = uris.map((uri) => {
     try {

@@ -1,21 +1,5 @@
 import { parseISODate } from "./dates";
 
-/**
- * The data inside a database block. It lives in the page's own JSON, as the attributes
- * of one block, and in Markdown as the same JSON in a fenced block (see database.ts), so
- * it is written to be read: properties and option values are named, not numbered, and a
- * row maps a property's name to its value.
- *
- *     { "title": "Tasks",
- *       "properties": [{ "name": "Name", "type": "title" }, { "name": "Status", "type": "status", ... }],
- *       "rows": [{ "id": "r1", "cells": { "Name": "Write the spec", "Status": "In progress" } }],
- *       "views": { "active": "board", "groupBy": "Status" } }
- *
- * Everything here is plain functions on plain data, so the browser editor and the MCP
- * server's Markdown conversion share it. Every function returns new objects: the editor
- * keeps the old ones in its undo history.
- */
-
 export const PROPERTY_TYPES = ["title", "text", "select", "status", "date", "checkbox", "number"] as const;
 export type PropertyType = (typeof PROPERTY_TYPES)[number];
 
@@ -29,24 +13,20 @@ export const PROPERTY_LABELS: Record<PropertyType, string> = {
   number: "Number",
 };
 
-/** Where a status sits in the work, so the board and table can draw it without a color. */
 export const STATUS_GROUPS = ["todo", "doing", "done"] as const;
 export type StatusGroup = (typeof STATUS_GROUPS)[number];
 
 export interface DbOption {
   name: string;
-  /** Status options only. */
   group?: StatusGroup;
 }
 
 export interface DbProperty {
   name: string;
   type: PropertyType;
-  /** Select and status properties only. */
   options?: DbOption[];
 }
 
-/** A cell's value: option name, text, "YYYY-MM-DD", number or true. An empty cell has no key. */
 export type CellValue = string | number | boolean;
 
 export interface DbRow {
@@ -56,7 +36,6 @@ export interface DbRow {
 
 export interface DbViews {
   active: "table" | "board";
-  /** The select or status property the board groups by. */
   groupBy?: string;
 }
 
@@ -69,7 +48,6 @@ export interface DatabaseData {
 
 const MAX_NAME = 120;
 const MAX_TEXT = 20_000;
-/** Names that would be read as the object's own prototype when used as a key. */
 const RESERVED = new Set(["__proto__", "constructor", "prototype"]);
 
 export const isOptionType = (type: PropertyType) => type === "select" || type === "status";
@@ -80,20 +58,17 @@ const isObject = (value: unknown): value is Record<string, unknown> =>
 const has = (object: object, key: string) => Object.prototype.hasOwnProperty.call(object, key);
 
 let counter = 0;
-/** Short ids for rows: readable in Markdown, unique within a page for all practical purposes. */
 export function newId(prefix = "r"): string {
   counter = (counter + 1) % 1_679_616;
   return `${prefix}${Date.now().toString(36).slice(-4)}${counter.toString(36)}${Math.floor(Math.random() * 1296).toString(36)}`;
 }
 
-/** A name, trimmed and kept short, that can't collide with the object's own keys. */
 export function cleanName(value: unknown, fallback: string): string {
   const name = (typeof value === "string" ? value : "").replace(/\s+/g, " ").trim().slice(0, MAX_NAME);
   if (!name) return fallback;
   return RESERVED.has(name) ? `${name}_` : name;
 }
 
-/** `name`, or "name 2", "name 3"… when another entry already has it. */
 export function uniqueName(taken: Iterable<string>, name: string): string {
   const used = new Set(taken);
   if (!used.has(name)) return name;
@@ -114,7 +89,6 @@ export const defaultOptions = (type: PropertyType): DbOption[] | undefined => {
   return type === "select" ? [] : undefined;
 };
 
-/** A new database: a title, a status and a date, and three empty rows to start on. */
 export function newDatabase(): DatabaseData {
   return {
     title: "",
@@ -128,7 +102,6 @@ export function newDatabase(): DatabaseData {
   };
 }
 
-/** What a value of this type is when it's well formed; null for an empty cell. */
 function coerce(type: PropertyType, value: unknown): CellValue | null {
   switch (type) {
     case "title":
@@ -166,13 +139,6 @@ function normalizeOptions(type: PropertyType, input: unknown): DbOption[] {
   return options;
 }
 
-/**
- * Any value read from a page (the editor's attributes, or JSON Claude wrote) made into a
- * database that is safe to draw and to write back: one title property, first; unique
- * property names; options that exist for every select value (a name Claude writes that
- * isn't an option yet becomes one); and no empty cells. Applying it to its own output
- * changes nothing, which is what lets a page go out as Markdown and come back the same.
- */
 export function normalizeDatabase(input: unknown): DatabaseData {
   const source = isObject(input) ? input : {};
   const title = typeof source.title === "string" ? source.title.slice(0, 200) : "";
@@ -183,7 +149,6 @@ export function normalizeDatabase(input: unknown): DatabaseData {
   for (const entry of Array.isArray(source.properties) ? source.properties : []) {
     if (!isObject(entry)) continue;
     let type = (PROPERTY_TYPES as readonly unknown[]).includes(entry.type) ? (entry.type as PropertyType) : "text";
-    // Only one title: a second becomes plain text.
     if (type === "title") {
       if (hasTitle) type = "text";
       hasTitle = true;
@@ -193,7 +158,6 @@ export function normalizeDatabase(input: unknown): DatabaseData {
     properties.push(isOptionType(type) ? { name, type, options: normalizeOptions(type, entry.options) } : { name, type });
   }
   if (!hasTitle) properties.unshift({ name: uniqueName(names, "Name"), type: "title" });
-  // The title leads, wherever it was written.
   properties = [...properties.filter((p) => p.type === "title"), ...properties.filter((p) => p.type !== "title")];
 
   const rows: DbRow[] = [];
@@ -224,14 +188,8 @@ export function normalizeDatabase(input: unknown): DatabaseData {
   return { title, properties, rows, views: groupBy ? { active, groupBy: groupBy.name } : { active } };
 }
 
-/** What typed text means in a number field: nothing, a number, or not a number. */
 export type NumberInput = { kind: "empty" } | { kind: "valid"; value: number } | { kind: "invalid" };
 
-/**
- * Reads the text of a number field. Only plain decimals count (a sign, digits, a point,
- * an exponent), so "0x10", "Infinity" and "12x" are not numbers. Typing something that
- * isn't a number must never be taken for clearing the field: only empty text clears it.
- */
 export function parseNumberInput(text: string): NumberInput {
   const trimmed = text.trim();
   if (!trimmed) return { kind: "empty" };
@@ -239,8 +197,6 @@ export function parseNumberInput(text: string): NumberInput {
   const value = Number(trimmed);
   return Number.isFinite(value) ? { kind: "valid", value } : { kind: "invalid" };
 }
-
-// --- Reading ---------------------------------------------------------------------------
 
 export const cellOf = (row: DbRow, name: string): CellValue | undefined =>
   has(row.cells, name) ? row.cells[name] : undefined;
@@ -253,13 +209,11 @@ export const groupProperty = (db: DatabaseData): DbProperty | undefined =>
   groupableProperties(db).find((p) => p.name === db.views.groupBy) ?? groupableProperties(db)[0];
 
 export interface BoardColumn {
-  /** The option's name; null for rows with no value. */
   key: string | null;
   group?: StatusGroup;
   rows: DbRow[];
 }
 
-/** The board's columns for a property: its options in order, then rows with none. */
 export function boardColumns(db: DatabaseData, property: DbProperty): BoardColumn[] {
   const columns: BoardColumn[] = (property.options ?? []).map((o) => ({ key: o.name, group: o.group, rows: [] }));
   const none: BoardColumn = { key: null, rows: [] };
@@ -269,8 +223,6 @@ export function boardColumns(db: DatabaseData, property: DbProperty): BoardColum
   }
   return [none, ...columns];
 }
-
-// --- Changing --------------------------------------------------------------------------
 
 const withProperty = (db: DatabaseData, name: string, change: (p: DbProperty) => DbProperty): DatabaseData => ({
   ...db,
@@ -289,7 +241,6 @@ export const deleteRow = (db: DatabaseData, id: string): DatabaseData => ({
   rows: db.rows.filter((r) => r.id !== id),
 });
 
-/** Sets a cell; an empty value (null, "", false, NaN) clears it. */
 export function setCell(db: DatabaseData, rowId: string, name: string, value: CellValue | null): DatabaseData {
   const property = db.properties.find((p) => p.name === name);
   if (!property) return db;
@@ -307,7 +258,6 @@ export function setCell(db: DatabaseData, rowId: string, name: string, value: Ce
   };
 }
 
-/** A select value that isn't an option yet becomes one, so a cell never names nothing. */
 function withOption(db: DatabaseData, property: DbProperty, value: CellValue | null): DatabaseData {
   if (!isOptionType(property.type) || typeof value !== "string" || property.options!.some((o) => o.name === value)) {
     return db;
@@ -320,7 +270,6 @@ export function addProperty(db: DatabaseData, type: PropertyType, name?: string)
     db.properties.map((p) => p.name),
     cleanName(name, PROPERTY_LABELS[type])
   );
-  // A database has one title; asking for another gives plain text.
   const kind = type === "title" ? "text" : type;
   const options = defaultOptions(kind);
   const property: DbProperty = options ? { name: unique, type: kind, options } : { name: unique, type: kind };
@@ -348,7 +297,6 @@ export function renameProperty(db: DatabaseData, from: string, to: string): Data
   };
 }
 
-/** The title can't be deleted: a row with nothing to call it by would have no handle. */
 export function deleteProperty(db: DatabaseData, name: string): DatabaseData {
   const property = db.properties.find((p) => p.name === name);
   if (!property || property.type === "title") return db;
@@ -400,7 +348,6 @@ export function setOptionGroup(db: DatabaseData, propertyName: string, name: str
   );
 }
 
-/** Removing an option empties the cells that had it. */
 export function deleteOption(db: DatabaseData, propertyName: string, name: string): DatabaseData {
   const removed = withProperty(db, propertyName, (p) => ({ ...p, options: p.options?.filter((o) => o.name !== name) }));
   return {
@@ -425,11 +372,6 @@ export function moveOption(db: DatabaseData, propertyName: string, name: string,
   });
 }
 
-/**
- * Moves a card to a board column (null for "no value"), before another card when one is
- * given and at the end of the column otherwise. The order of the rows is the order of the
- * cards, in the table too.
- */
 export function moveRow(
   db: DatabaseData,
   rowId: string,
@@ -444,7 +386,6 @@ export function moveRow(
   const rest = moved.rows.filter((r) => r.id !== rowId);
   let at = rest.findIndex((r) => r.id === beforeId);
   if (at < 0) {
-    // After the last card already in that column; at the very end for an empty one.
     const last = rest.map((r) => cellOf(r, propertyName) ?? null).lastIndexOf(value);
     at = last < 0 ? rest.length : last + 1;
   }

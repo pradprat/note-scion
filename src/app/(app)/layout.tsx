@@ -11,10 +11,7 @@ export const dynamic = "force-dynamic";
 export default async function NotesAppLayout({ children }: { children: React.ReactNode }) {
   await requireSession();
   const [tree, cookieStore] = await Promise.all([getTree(), cookies()]);
-  // Written by the shadcn SidebarProvider; read here so a folded sidebar renders folded
-  // on the first paint instead of flashing open.
   const sidebarOpen = cookieStore.get("sidebar_state")?.value !== "false";
-  // Same for the width the sidebar was dragged to, so it doesn't jump after hydration.
   const sidebarWidth = parseSidebarWidth(cookieStore.get(SIDEBAR_WIDTH_COOKIE_NAME)?.value);
 
   return (

@@ -3,9 +3,6 @@ import { isSameOrigin } from "@/lib/origin";
 import { errorRedirect, issueCode, issuerFor, resourceFor, validateAuthRequest } from "@/lib/oauth";
 import { SESSION_COOKIE, verifySessionValue } from "@/lib/session";
 
-// The consent form posts here. Everything is validated again: the hidden fields
-// came back from the browser and are not trusted.
-
 export const dynamic = "force-dynamic";
 
 export async function POST(request: NextRequest) {

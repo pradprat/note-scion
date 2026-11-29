@@ -18,7 +18,6 @@ export function sql() {
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
-/** Days a page stays in the trash before it is deleted for good. */
 export const TRASH_DAYS = 30;
 
 export function isPageId(value: unknown): value is string {
@@ -39,13 +38,6 @@ function toNode(row: Row): NoteNode {
   };
 }
 
-// ----------------------------------------------------------------------- cache
-//
-// The tree and each page are kept in Next's data cache, so opening a page usually
-// doesn't wait on the database (Neon sleeps when idle, and waking it is the slow part).
-// Every write in this file drops what it changed, and nothing writes these tables except
-// this file (server actions and the MCP route), so the cache can't go stale behind it.
-
 const TREE_TAG = "notes-tree";
 const PAGES_TAG = "notes-pages";
 const pageTag = (id: string) => `notes-page-${id}`;
@@ -53,9 +45,6 @@ const pageTag = (id: string) => `notes-page-${id}`;
 function invalidate(...tags: string[]) {
   for (const tag of tags) revalidateTag(tag);
 }
-
-// Every read and write below works on live pages only (deleted_at is null); the trash
-// functions at the end are the only ones that see deleted pages.
 
 async function loadTree(): Promise<NoteNode[]> {
   const rows = await sql()`
@@ -73,13 +62,11 @@ export async function getFirstRootPageId(): Promise<string | null> {
   return first?.id ?? null;
 }
 
-/** A page as cached. Use `loadPage` where only the stored copy will do. */
 export async function getPage(id: string): Promise<NotePage | null> {
   if (!isPageId(id)) return null;
   return unstable_cache(() => loadPage(id), ["notes-page", id], { tags: [PAGES_TAG, pageTag(id)] })();
 }
 
-/** Reads a page straight from the database, skipping the cache. */
 export async function loadPage(id: string): Promise<NotePage | null> {
   if (!isPageId(id)) return null;
   const rows = await sql()`
@@ -101,11 +88,6 @@ export async function loadPage(id: string): Promise<NotePage | null> {
   };
 }
 
-/**
- * Who a write comes from: the owner in the app, or an MCP client, by the name it
- * registered with (null for the static token). An MCP write is remembered on the page
- * until the owner next saves it.
- */
 export type Writer = "owner" | { mcpClient: string | null };
 
 export class PageNotFoundError extends Error {}
@@ -130,12 +112,6 @@ export type UpdateResult =
   | { status: "conflict" }
   | { status: "missing" };
 
-/**
- * Applies a patch. With `expectedUpdatedAt`, the write only lands if nobody else (the MCP
- * endpoint, another tab) has saved the page since that version; otherwise it reports a
- * conflict and changes nothing. Versions compare at millisecond precision, the most an
- * ISO string from JavaScript carries. A page in the trash counts as missing.
- */
 export async function updatePage(
   id: string,
   patch: NotePatch,
@@ -151,9 +127,6 @@ export async function updatePage(
     if (!rows[0]) return { status: "missing" };
     return { status: "saved", updatedAt: iso(rows[0].updated_at) };
   }
-  // `mcp_base`: the first MCP edit since the owner's last save keeps the page as it was
-  // (the right-hand side reads the row before this update); later MCP edits leave it, and
-  // the owner's save clears it.
   const rows = await sql()`
     update notes_pages set
       title = case when ${hasTitle}::boolean then ${patch.title ?? ""}::text else title end,
@@ -172,7 +145,6 @@ export async function updatePage(
            or date_trunc('milliseconds', updated_at) = ${expectedUpdatedAt}::timestamptz)
     returning updated_at`;
   if (rows[0]) {
-    // The sidebar only shows titles and icons, so a body edit leaves the tree cached.
     invalidate(pageTag(id), ...(hasTitle || hasIcon ? [TREE_TAG] : []));
     return { status: "saved", updatedAt: iso(rows[0].updated_at) };
   }
@@ -180,21 +152,12 @@ export async function updatePage(
   return exists[0] ? { status: "conflict" } : { status: "missing" };
 }
 
-/**
- * The owner has looked over what MCP clients changed: forget the earlier version, so the
- * changes are no longer marked. The page's version (`updated_at`) stays as it is, so an
- * open editor's next save doesn't read as a conflict.
- */
 export async function markReviewed(id: string): Promise<void> {
   if (!isPageId(id)) return;
   await sql()`update notes_pages set mcp_base = null where id = ${id} and mcp_base is not null`;
   invalidate(pageTag(id));
 }
 
-/**
- * Case-insensitive match on the title or on any text inside the page body, with the
- * first matching run of text as a snippet.
- */
 export async function searchPages(query: string, limit = 20): Promise<SearchHit[]> {
   const pattern = `%${query.replace(/[\\%_]/g, (c) => `\\${c}`)}%`;
   const rows = await sql()`
@@ -218,10 +181,6 @@ export async function searchPages(query: string, limit = 20): Promise<SearchHit[
 
 export class MoveError extends Error {}
 
-/**
- * Re-parents a page (null = top level). Without a position it goes after its new
- * siblings; with one (the sidebar's drag and drop) it takes exactly that slot.
- */
 export async function movePage(id: string, parentId: string | null, position?: number): Promise<void> {
   if (parentId === id) throw new MoveError("A page can't be moved inside itself");
   if (position !== undefined && !Number.isFinite(position)) throw new MoveError("Invalid position");
@@ -253,12 +212,6 @@ export async function movePage(id: string, parentId: string | null, position?: n
   invalidate(TREE_TAG, pageTag(id));
 }
 
-// ----------------------------------------------------------------------- trash
-
-/**
- * Moves a page and its live sub-pages to the trash, all stamped with the same time.
- * Returns how many pages went, or 0 if the page wasn't there.
- */
 export async function trashPage(id: string): Promise<number> {
   const rows = await sql()`
     with recursive subtree as (
@@ -269,15 +222,10 @@ export async function trashPage(id: string): Promise<number> {
     update notes_pages set deleted_at = now()
     where id in (select id from subtree)
     returning id`;
-  // Sub-pages go too, so drop every cached page rather than track which.
   if (rows.length) invalidate(TREE_TAG, PAGES_TAG);
   return rows.length;
 }
 
-/**
- * Brings back a trashed page and the sub-pages deleted along with it. If its old parent
- * is gone or still in the trash, it comes back at the top level.
- */
 export async function restorePage(id: string): Promise<NoteNode | null> {
   const rows = await sql()`
     with recursive target as (
@@ -295,7 +243,6 @@ export async function restorePage(id: string): Promise<NoteNode | null> {
   if (!rows.length) return null;
   invalidate(TREE_TAG, PAGES_TAG);
 
-  // Re-home it if the old parent isn't live (a no-op otherwise).
   const placed = await sql()`
     update notes_pages p set
       parent_id = null,
@@ -310,7 +257,6 @@ export async function restorePage(id: string): Promise<NoteNode | null> {
   return row[0] ? toNode(row[0]) : null;
 }
 
-/** Deletes trash older than TRASH_DAYS. Sub-pages go through the cascade. */
 export async function purgeOldTrash(): Promise<void> {
   await sql()`
     delete from notes_pages
@@ -318,11 +264,6 @@ export async function purgeOldTrash(): Promise<void> {
   await purgeOrphanImages();
 }
 
-// --------------------------------------------------------------------- images
-//
-// Not cached: a browser keeps each one for good (the id never changes what it shows).
-
-/** Stores a picture and returns its id. The caller has already checked the type and size. */
 export async function saveImage(mime: ImageType, bytes: Uint8Array): Promise<string> {
   const data = Buffer.from(bytes).toString("base64");
   const rows = await sql()`
@@ -338,15 +279,8 @@ export async function loadImage(id: string): Promise<{ mime: ImageType; bytes: B
   return row ? { mime: row.mime as ImageType, bytes: Buffer.from(row.data as string, "base64") } : null;
 }
 
-// ------------------------------------------------------------- upload links
-//
-// A one-time link for adding a picture to a page (start_image_upload). Only the link
-// token's hash is stored, as for OAuth tokens.
-
-/** Minutes an upload link works for. */
 export const UPLOAD_LINK_MINUTES = 10;
 
-/** Keeps a new upload link, and clears expired ones while it is here. */
 export async function saveImageUpload(tokenHash: string, pageId: string, alt: string, mcpClient: string | null): Promise<void> {
   await sql()`delete from notes_image_uploads where expires_at < now()`;
   await sql()`
@@ -354,10 +288,6 @@ export async function saveImageUpload(tokenHash: string, pageId: string, alt: st
     values (${tokenHash}, ${pageId}, ${alt}, ${mcpClient}, now() + make_interval(mins => ${UPLOAD_LINK_MINUTES}))`;
 }
 
-/**
- * Uses up an upload link: returns what it was made for and deletes it, so it works once.
- * Null when there is no such link or it has expired.
- */
 export async function claimImageUpload(
   tokenHash: string
 ): Promise<{ pageId: string; alt: string; writer: Writer } | null> {
@@ -373,11 +303,6 @@ export async function claimImageUpload(
   };
 }
 
-/**
- * Removes pictures no page (trashed ones included) refers to, once they are a day old: a
- * picture is saved before the page that holds it, and a pasted picture can be deleted
- * again before the page saves.
- */
 export async function purgeOrphanImages(): Promise<void> {
   await sql()`
     delete from notes_images i
@@ -385,10 +310,6 @@ export async function purgeOrphanImages(): Promise<void> {
       and not exists (select 1 from notes_pages p where p.content::text like '%' || i.id::text || '%')`;
 }
 
-/**
- * The trash as the user thinks of it: one entry per delete, not per page. An entry is a
- * trashed page whose parent wasn't deleted in the same go.
- */
 export async function listTrash(): Promise<TrashItem[]> {
   await purgeOldTrash();
   const rows = await sql()`
@@ -422,7 +343,6 @@ export async function listTrash(): Promise<TrashItem[]> {
   }));
 }
 
-/** Deletes a trashed page for good, with everything under it. Live pages are refused. */
 export async function deleteForever(id: string): Promise<boolean> {
   const rows = await sql()`delete from notes_pages where id = ${id} and deleted_at is not null returning id`;
   return rows.length > 0;

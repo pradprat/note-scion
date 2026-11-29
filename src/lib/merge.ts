@@ -2,23 +2,14 @@ import type { JSONContent } from "@tiptap/core";
 import type { Node as PMNode } from "@tiptap/pm/model";
 import { matchKeys, snippetOf } from "./block-diff";
 
-/**
- * "Keep both" after a save conflict: your edits and the other ones, put together on top
- * of the version you both started from. It works block by block (a list counts as one
- * block) and only when the two sets of edits touch different blocks; otherwise it says
- * where they meet, and you choose a version as before.
- */
-
 export type MergeResult = { ok: true; content: JSONContent } | { ok: false; reason: string };
 
 interface Hunk {
-  /** The blocks of the shared version this edit replaces: [start, end). */
   start: number;
   end: number;
   blocks: PMNode[];
 }
 
-/** The page's blocks without the empty line the editor keeps at the end. */
 function blocksOf(doc: PMNode): PMNode[] {
   const blocks: PMNode[] = [];
   doc.forEach((block) => blocks.push(block));
@@ -32,7 +23,6 @@ function blocksOf(doc: PMNode): PMNode[] {
 
 const keyOf = (node: PMNode) => JSON.stringify(node.toJSON());
 
-/** Blocks named by what they are: quoting their first words would point at one item. */
 const WHOLE: Record<string, string> = {
   bulletList: "the same list",
   orderedList: "the same numbered list",
@@ -68,7 +58,6 @@ function hunks(base: PMNode[], other: PMNode[]): Hunk[] {
   return result;
 }
 
-/** Two edits meet when they replace the same blocks, or both add at the same place. */
 const meet = (a: Hunk, b: Hunk) => (a.start < b.end && b.start < a.end) || a.start === b.start;
 
 export function mergeBlocks(base: PMNode, mine: PMNode, theirs: PMNode): MergeResult {
@@ -79,13 +68,11 @@ export function mergeBlocks(base: PMNode, mine: PMNode, theirs: PMNode): MergeRe
   for (const a of ours) {
     for (const b of other) {
       if (!meet(a, b)) continue;
-      // The very same edit on both sides is no conflict.
       if (a.start === b.start && a.end === b.end && a.blocks.map(keyOf).join() === b.blocks.map(keyOf).join()) continue;
       return { ok: false, reason: whereTheyMeet(shared[Math.min(a.start, b.start)]) };
     }
   }
 
-  // Same edit on both sides: apply it once.
   const all = [...ours, ...other.filter((b) => !ours.some((a) => a.start === b.start && a.end === b.end))];
   all.sort((a, b) => a.start - b.start || a.end - b.end);
   const out: PMNode[] = [];

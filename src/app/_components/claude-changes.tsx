@@ -6,24 +6,14 @@ import { Plugin, PluginKey, TextSelection, type EditorState } from "@tiptap/pm/s
 import { Decoration, DecorationSet } from "@tiptap/pm/view";
 import { describe, diffUnits, summarize, unitsOf } from "@/lib/block-diff";
 
-/**
- * What an MCP client (Claude) changed on the page since the owner last saved it. The
- * blocks it added or changed get a quiet rule in the margin, and the save status lists
- * the changes in words. Nothing here touches the document: the marks are decorations,
- * so they never save, and they follow the blocks as the owner types around them.
- */
-
 export interface ClaudeChange {
-  /** In words: "Added a to-do at the end: “Book the cabin”". */
   text: string;
-  /** Where it is in the page now, kept current as the page is edited. */
   at: number;
 }
 
 interface ChangesState {
   decorations: DecorationSet;
   changes: ClaudeChange[];
-  /** Short, for a screen reader: "added 1 to-do". */
   summary: string;
 }
 
@@ -31,7 +21,6 @@ const EMPTY: ChangesState = { decorations: DecorationSet.empty, changes: [], sum
 
 export const claudeChangesKey = new PluginKey<ChangesState>("claudeChanges");
 
-/** Measure the page against this earlier body (null: nothing to show). */
 export function setChangesBase(editor: Editor, base: JSONContent | null | undefined) {
   if (editor.isDestroyed) return;
   editor.view.dispatch(editor.state.tr.setMeta(claudeChangesKey, { base: base ?? null }).setMeta("addToHistory", false));
@@ -43,7 +32,6 @@ function measure(state: EditorState, base: JSONContent | null): ChangesState {
   try {
     before = state.schema.nodeFromJSON(base.type ? base : { type: "doc", ...base });
   } catch {
-    // Written by another version of the schema: there's nothing sound to compare with.
     return EMPTY;
   }
   const { doc } = state;
@@ -87,7 +75,6 @@ export const ClaudeChanges = Extension.create({
   },
 });
 
-/** The changes as they stand, for the save status. */
 export function useClaudeChanges(editor: Editor | null): ChangesState {
   return useSyncExternalStore(
     (listener) => {
@@ -100,7 +87,6 @@ export function useClaudeChanges(editor: Editor | null): ChangesState {
   );
 }
 
-/** Puts the cursor in the changed block and brings it to the middle of the screen. */
 export function goToChange(editor: Editor, at: number) {
   const { view, state } = editor;
   const pos = Math.min(at, state.doc.content.size);
@@ -113,7 +99,6 @@ export function goToChange(editor: Editor, at: number) {
   target?.scrollIntoView({ block: "center", behavior: still ? "auto" : "smooth" });
 }
 
-/** Brings a change to the middle of the screen without moving focus or the cursor. */
 export function revealChange(editor: Editor, at: number) {
   const dom = editor.view.nodeDOM(Math.min(at, editor.state.doc.content.size));
   const still = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -125,11 +110,6 @@ interface Mark {
   height: number;
 }
 
-/**
- * The rules in the margin, one per run of changed blocks. Drawn in one column beside the
- * page, measured from the marked blocks, so a changed list item and a changed paragraph
- * line up, and blocks that touch share one rule.
- */
 export function ClaudeMarks({ editor }: { editor: Editor }) {
   const [marks, setMarks] = useState<Mark[]>([]);
   const layer = useRef<HTMLDivElement>(null);
@@ -144,7 +124,6 @@ export function ClaudeMarks({ editor }: { editor: Editor }) {
         const next: Mark[] = [];
         for (const element of Array.from(editor.view.dom.querySelectorAll<HTMLElement>("[data-claude-changed]"))) {
           const box = element.getBoundingClientRect();
-          // Inside a closed toggle: nothing on screen to mark.
           if (!box.height) continue;
           const top = box.top - origin.top;
           const last = next[next.length - 1];
@@ -172,7 +151,6 @@ export function ClaudeMarks({ editor }: { editor: Editor }) {
 
   return (
     <div ref={layer} aria-hidden className="pointer-events-none absolute inset-x-0 top-0">
-      {/* Keyed by order, so a rule that moves as text above it grows doesn't fade in again. */}
       {marks.map((mark, index) => (
         <div key={index} className="notes-claude-mark" style={{ top: mark.top, height: mark.height }} />
       ))}

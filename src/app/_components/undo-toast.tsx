@@ -5,11 +5,6 @@ import { toast } from "@/lib/toast";
 import { useNotes } from "./notes-provider";
 import TitleText from "./title-text";
 
-/**
- * "Moved … to trash · Undo", shown while a delete can still be taken back. Drives a Sonner
- * toast (the <Toaster> lives in the shell); the provider's undo window decides how long it
- * stays, so the toast itself never times out.
- */
 export default function UndoToast() {
   const { pendingDelete, undoDelete } = useNotes();
   const undoRef = useRef(undoDelete);
@@ -37,7 +32,6 @@ export default function UndoToast() {
     };
   }, [pendingDelete]);
 
-  // Mod+Z outside a text field takes the delete back too.
   useEffect(() => {
     if (!pendingDelete) return;
     const onKey = (event: KeyboardEvent) => {

@@ -1,9 +1,5 @@
-// Signed session cookie for the single-user workspace.
-// Value: "<expiry ms>.<base64url HMAC-SHA256(expiry)>". Web Crypto only, so the same
-// code runs in edge middleware and in node server actions.
-
 export const SESSION_COOKIE = "notes_session";
-export const SESSION_MAX_AGE = 60 * 60 * 24 * 30; // 30 days, in seconds
+export const SESSION_MAX_AGE = 60 * 60 * 24 * 30;
 
 const encoder = new TextEncoder();
 

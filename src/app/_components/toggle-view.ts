@@ -7,12 +7,10 @@ import { Toggle } from "@/lib/toggle";
 
 const SVG = "http://www.w3.org/2000/svg";
 
-/** The fold's timing, the same as `.sidebar-sub-pages` in globals.css: closing is quicker. */
 const FOLD_OPEN_MS = 240;
 const FOLD_CLOSE_MS = 180;
 const FOLD_EASE = "cubic-bezier(0.16, 1, 0.3, 1)";
 
-/** A small right-pointing chevron; CSS turns it down while the toggle is open. */
 function chevron(): SVGElement {
   const svg = document.createElementNS(SVG, "svg");
   svg.setAttribute("viewBox", "0 0 24 24");
@@ -30,11 +28,6 @@ function chevron(): SVGElement {
   return svg;
 }
 
-/**
- * The toggle as the editor shows it: an arrow beside the blocks. Opening or closing it
- * changes the node's `open` attribute, so the state is saved with the page, but stays out
- * of undo: Ctrl+Z should take back typing, not fold the toggle you just read.
- */
 export const ToggleBlock = Toggle.extend({
   addNodeView() {
     return ({ node, getPos, editor }) => {
@@ -52,8 +45,6 @@ export const ToggleBlock = Toggle.extend({
       contentDOM.className = "notes-toggle-content";
       dom.append(arrow, contentDOM);
 
-      // Opening and closing fold the blocks out of the summary and back into it, the way
-      // the sidebar's sub-pages grow out of their row (same curve and timings).
       let running: Animation[] = [];
       const settle = () => {
         for (const animation of running) animation.cancel();
@@ -63,13 +54,11 @@ export const ToggleBlock = Toggle.extend({
       };
       const animate = (open: boolean, from: number) => {
         const body = Array.from(contentDOM.children).slice(1);
-        // Turned around halfway, the blocks fade on from where they were.
         const opacity = running.length > 1 && body[0] ? Number(getComputedStyle(body[0]).opacity) : open ? 0 : 1;
         settle();
         const to = dom.getBoundingClientRect().height;
         if (Math.abs(to - from) < 1 || !body.length) return;
         if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
-          // No movement: opening only fades the blocks in, and closing is immediate.
           if (open) running = body.map((el) => el.animate([{ opacity }, { opacity: 1 }], { duration: 150, easing: "ease-out" }));
           return;
         }
@@ -85,12 +74,10 @@ export const ToggleBlock = Toggle.extend({
 
       const sync = () => {
         const open = Boolean(current.attrs.open);
-        // Its height as it shows now (partway through a fold, too), before it changes.
         const changed = dom.dataset.open !== undefined && dom.dataset.open !== String(open);
         const from = changed && dom.isConnected ? dom.getBoundingClientRect().height : 0;
         dom.dataset.open = String(open);
         if (from && folding) animate(open, from);
-        // Changed some other way: no fold, and one in progress stops where the state is.
         else if (changed) settle();
         dom.dataset.level = String(current.attrs.level);
         arrow.setAttribute("aria-expanded", String(open));
@@ -99,7 +86,6 @@ export const ToggleBlock = Toggle.extend({
       };
       sync();
 
-      // The click would otherwise move the cursor (and focus) away from the text.
       arrow.addEventListener("mousedown", (event) => event.preventDefault());
       arrow.addEventListener("click", () => {
         const pos = getPos();
@@ -116,7 +102,6 @@ export const ToggleBlock = Toggle.extend({
           sync();
           return true;
         },
-        // Only the arrow's own events are ours; everything in the content is ProseMirror's.
         stopEvent: (event) => event.target instanceof Node && arrow.contains(event.target),
         ignoreMutation: (mutation) => !contentDOM.contains(mutation.target),
         destroy: settle,
@@ -125,14 +110,8 @@ export const ToggleBlock = Toggle.extend({
   },
 });
 
-/**
- * True only while the owner's own click or Ctrl Enter opens or closes a toggle. Only then
- * does it fold; a page that changes under you (an edit from Claude, a newer version
- * loaded) shows the new state at once, so nothing moves that you didn't move.
- */
 let folding = false;
 
-/** Opens or closes the toggle at `pos`, as the owner asked, with its fold. */
 function fold(view: EditorView, pos: number, open: boolean) {
   const node = view.state.doc.nodeAt(pos);
   const tr = view.state.tr.setNodeMarkup(pos, undefined, { ...node?.attrs, open }).setMeta("addToHistory", false);
@@ -144,7 +123,6 @@ function fold(view: EditorView, pos: number, open: boolean) {
   }
 }
 
-/** The toggle holding `$pos`, innermost first. */
 function enclosingToggle($pos: ResolvedPos): { depth: number; node: PMNode; pos: number } | null {
   for (let depth = $pos.depth; depth > 0; depth--) {
     const node = $pos.node(depth);
@@ -153,10 +131,6 @@ function enclosingToggle($pos: ResolvedPos): { depth: number; node: PMNode; pos:
   return null;
 }
 
-/**
- * Where the cursor goes when `pos` is inside a closed toggle's hidden blocks: the end of
- * its summary, the last thing on screen. Null when `pos` is in plain sight.
- */
 function hiddenAt(doc: PMNode, pos: number): number | null {
   const $pos = doc.resolve(pos);
   for (let depth = 1; depth <= $pos.depth; depth++) {
@@ -168,7 +142,6 @@ function hiddenAt(doc: PMNode, pos: number): number | null {
   return null;
 }
 
-/** The closed toggle whose summary holds the (empty) selection, if any. */
 function inClosedSummary(state: EditorState) {
   const { selection } = state;
   if (!selection.empty || selection.$from.parent.type.name !== "toggleSummary") return null;
@@ -176,10 +149,6 @@ function inClosedSummary(state: EditorState) {
   return found && !found.node.attrs.open ? found : null;
 }
 
-/**
- * Keys and cursor rules that go with toggles. Kept apart from the node: raising a node's
- * priority would also move it ahead of paragraph in the schema.
- */
 export const ToggleBehavior = Extension.create({
   name: "toggleBehavior",
   priority: 1000,
@@ -187,8 +156,6 @@ export const ToggleBehavior = Extension.create({
   addProseMirrorPlugins() {
     return [
       new Plugin({
-        // A cursor can't rest in a block the toggle hides: arrow keys, a click on the arrow
-        // while the cursor was inside, or an undo could all leave it there, typing unseen.
         appendTransaction(transactions, _old, state) {
           if (!transactions.some((tr) => tr.selectionSet || tr.docChanged)) return null;
           const { selection } = state;
@@ -205,8 +172,6 @@ export const ToggleBehavior = Extension.create({
   addKeyboardShortcuts() {
     const { editor } = this;
 
-    // Down or Right from the end of a closed toggle's summary goes to what follows it,
-    // not into the blocks it hides.
     const pastClosed = (key: "down" | "right") => () => {
       const { state, view } = editor;
       const found = inClosedSummary(state);
@@ -219,8 +184,6 @@ export const ToggleBehavior = Extension.create({
       return true;
     };
 
-    // Enter in a summary: at the end it starts the body (or the next block, when closed);
-    // in the middle it moves the rest of the text down into the body.
     const enter = () => {
       const { state, view } = editor;
       if (state.selection.$from.parent.type.name !== "toggleSummary") return false;
@@ -235,7 +198,6 @@ export const ToggleBehavior = Extension.create({
       const atEnd = $pos.parentOffset === summary.content.size;
 
       if (atStart && !atEnd) {
-        // Text after the cursor: an empty line goes in above, as it does anywhere else.
         tr.insert(found.pos, paragraph.create());
       } else if (atEnd && !found.node.attrs.open) {
         const after = found.pos + found.node.nodeSize;
@@ -244,7 +206,6 @@ export const ToggleBehavior = Extension.create({
       } else {
         const rest = summary.content.cut($pos.parentOffset);
         const bodyStart = $pos.after();
-        // A new toggle already holds one empty line: the text goes in that, not above it.
         const spare = found.node.childCount === 2 ? found.node.child(1) : null;
         const line = paragraph.create(null, rest);
         if (spare?.type === paragraph && !spare.content.size) tr.replaceWith(bodyStart, bodyStart + spare.nodeSize, line);
@@ -257,8 +218,6 @@ export const ToggleBehavior = Extension.create({
       return true;
     };
 
-    // Backspace at the very start of a summary undoes the toggle: its text becomes a
-    // paragraph (or heading) again and the blocks inside come out after it.
     const unwrap = () => {
       const { state, view } = editor;
       const { selection } = state;
@@ -274,7 +233,6 @@ export const ToggleBehavior = Extension.create({
       node.forEach((child, _offset, index) => {
         if (index > 0) body.push(child);
       });
-      // A body that is only the empty line a new toggle starts with was never content.
       if (body.length === 1 && body[0].type === paragraph && body[0].content.size === 0) body.length = 0;
       const parent = state.doc.resolve(pos).parent;
       const index = state.doc.resolve(pos).index();
@@ -286,8 +244,6 @@ export const ToggleBehavior = Extension.create({
       return true;
     };
 
-    // Backspace at the start of a line right under a closed toggle must not pull the line
-    // into the blocks the toggle hides: an empty line goes, text selects the toggle.
     const underClosed = () => {
       const { state, view } = editor;
       const { selection } = state;
@@ -309,8 +265,6 @@ export const ToggleBehavior = Extension.create({
       return true;
     };
 
-    // Ctrl or Cmd Enter opens and closes the toggle holding the cursor, from its summary or
-    // from a block inside it.
     const flip = () => {
       const { state, view } = editor;
       if (state.selection.$from.parent.type.spec.code) return false;

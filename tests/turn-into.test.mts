@@ -1,8 +1,3 @@
-/**
- * "Turn into" from a block's grip (src/lib/turn-into.ts), on a headless editor:
- *
- *   bun test
- */
 import { describe, expect, test } from "bun:test";
 import { Editor, type JSONContent } from "@tiptap/core";
 import { noteExtensions } from "@/lib/schema";
@@ -19,7 +14,6 @@ const toggle = (level: number, summary: string, ...body: JSONContent[]): JSONCon
   content: [{ type: "toggleSummary", content: [text(summary)] }, ...body],
 });
 
-/** A headless editor holding `blocks`; `turn` converts the top-level block at `index`. */
 function setup(...blocks: JSONContent[]) {
   const editor = new Editor({ element: null, extensions: noteExtensions, content: { type: "doc", content: blocks } });
   const posOf = (index: number) => {
@@ -36,7 +30,6 @@ function setup(...blocks: JSONContent[]) {
   };
 }
 
-/** Drops attrs a test doesn't care about (toggle `open`, list `start`, task `checked`...). */
 const shape = (node: JSONContent): unknown =>
   node.type === "text"
     ? node.text
@@ -52,8 +45,8 @@ describe("blockKind", () => {
     const { doc } = editor.state;
     expect(blockKind(doc, posOf(0))).toBe("text");
     expect(blockKind(doc, posOf(1))).toBe("heading2");
-    expect(blockKind(doc, posOf(2) + 1)).toBe("bulletList"); // the list item
-    expect(blockKind(doc, posOf(2))).toBeNull(); // the whole list
+    expect(blockKind(doc, posOf(2) + 1)).toBe("bulletList");
+    expect(blockKind(doc, posOf(2))).toBeNull();
     expect(blockKind(doc, posOf(3))).toBe("toggle1");
     expect(blockKind(doc, posOf(4))).toBeNull();
   });
@@ -165,7 +158,6 @@ test("every kind turns into every other kind", () => {
     "text", "heading1", "heading2", "heading3", "bulletList", "orderedList", "taskList",
     "toggle0", "toggle1", "toggle2", "toggle3", "blockquote", "codeBlock",
   ];
-  // Each block, and where its grip points (inside the list, for a list item).
   const sources: [JSONContent, number][] = [
     [p("x"), 0],
     [h(2, "x"), 0],

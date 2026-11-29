@@ -26,13 +26,9 @@ import { optionId, useOwnedListbox } from "./menu-a11y";
 
 export interface SlashItem {
   title: string;
-  /** Said after the title in muted text: "Turn into". */
   suffix?: string;
-  /** What typing at the start of a line does instead, shown on the right: "## >". */
   shortcut?: string;
-  /** Only offered once something is typed, so the default list stays short. */
   searchOnly?: boolean;
-  /** The heading it sits under in the "/" menu. */
   group: "Basic" | "Lists" | "Inserts";
   description: string;
   keywords: string[];
@@ -41,7 +37,6 @@ export interface SlashItem {
 }
 
 export const SLASH_ITEMS: SlashItem[] = [
-  // Basic: text and its kinds.
   {
     group: "Basic",
     title: "Text",
@@ -85,7 +80,6 @@ export const SLASH_ITEMS: SlashItem[] = [
     icon: Quote,
     run: (editor, range) => editor.chain().focus().deleteRange(range).toggleBlockquote().run(),
   },
-  // Lists, toggles with them: blocks that hold lines.
   {
     group: "Lists",
     title: "Bulleted list",
@@ -124,7 +118,6 @@ export const SLASH_ITEMS: SlashItem[] = [
       group: "Lists",
       title: `Toggle heading ${level}`,
       shortcut: `${"#".repeat(level)} >`,
-      // One "Toggle" in the list; the heading kinds come up when "toggle" or "h1" is typed.
       searchOnly: true,
       description: "Collapsible heading",
       keywords: ["collapse", "collapsible", "details", "dropdown", `h${level}`],
@@ -132,7 +125,6 @@ export const SLASH_ITEMS: SlashItem[] = [
       run: (editor, range) => editor.chain().focus().deleteRange(range).insertToggle(level).run(),
     })
   ),
-  // The same four, for the line that's already there: its text becomes the toggle's.
   ...([0, 1, 2, 3] as const).map(
     (level): SlashItem => ({
       group: "Lists",
@@ -145,7 +137,6 @@ export const SLASH_ITEMS: SlashItem[] = [
       run: (editor, range) => editor.chain().focus().deleteRange(range).wrapInToggle(level).run(),
     })
   ),
-  // Inserts: blocks that are a thing of their own.
   {
     group: "Inserts",
     title: "Page",
@@ -189,7 +180,6 @@ export const SLASH_ITEMS: SlashItem[] = [
   },
 ];
 
-/** Whether an item answers what was typed after "/" (or into the "Turn into" menu). */
 export function matchesQuery(item: Pick<SlashItem, "title" | "keywords">, query: string): boolean {
   const q = query.trim().toLowerCase();
   return item.title.toLowerCase().includes(q) || item.keywords.some((keyword) => keyword.startsWith(q));
@@ -200,7 +190,6 @@ export function filterSlashItems(query: string): SlashItem[] {
   return SLASH_ITEMS.filter((item) => matchesQuery(item, query));
 }
 
-/** One row of a block menu. */
 export type BlockMenuItem = Pick<SlashItem, "title" | "suffix" | "shortcut" | "description" | "icon"> &
   Partial<Pick<SlashItem, "group">>;
 
@@ -208,20 +197,13 @@ export interface BlockMenuHandle {
   onKeyDown: (event: KeyboardEvent) => boolean;
 }
 
-/**
- * The list of block types behind "/" and a block's grip: arrow keys move through it, Enter
- * or Tab picks. The item marked `checked` is what the block already is.
- */
 export const BlockMenuList = forwardRef<
   BlockMenuHandle,
   {
     items: BlockMenuItem[];
     onPick: (index: number) => void;
-    /** Read out for the list: "Insert block". */
     label: string;
-    /** Shown above the items: "Turn into". Grouped lists show each item's group instead. */
     heading: string;
-    /** Headings per group (Basic, Lists, Inserts), as the "/" menu has them. */
     grouped?: boolean;
     checked?: number;
   }
@@ -321,7 +303,6 @@ export const BlockMenuList = forwardRef<
               <Check size={15} aria-label="Current" className="shrink-0 text-muted-foreground" />
             ) : (
               item.shortcut && (
-                // A key hint: there is no keyboard to type it on a phone.
                 <span className="shrink-0 font-mono text-[0.625rem] font-medium text-muted-foreground [@media(hover:none)]:hidden">
                   {item.shortcut}
                 </span>

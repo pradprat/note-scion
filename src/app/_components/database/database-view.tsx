@@ -15,18 +15,11 @@ const VIEWS = [
   { id: "board", label: "Board" },
 ] as const;
 
-/**
- * A database as the editor shows it: a title, tabs for its two views (the same rows and
- * properties in both), and the view. Every change is one transaction that replaces the
- * block's attributes, so it undoes, saves and conflicts like typing does.
- */
 export default function DatabaseView({ node, editor, getPos }: ReactNodeViewProps) {
   const db = useMemo(() => normalizeDatabase(node.attrs), [node.attrs]);
   const [openRow, setOpenRow] = useState<string | null>(null);
   const id = useId();
 
-  // Read from the document each time: two changes in one tick (leaving a field and
-  // clicking a button) must each build on the one before.
   const apply = useCallback<Apply>(
     (change) => {
       const pos = getPos();

@@ -1,9 +1,7 @@
-/** One emoji the icon picker offers, with the words that find it in its search. */
 export type EmojiEntry = { emoji: string; words: string };
 
 export type EmojiGroup = { name: string; entries: EmojiEntry[] };
 
-/** Each line is the emoji, then the words it answers to. */
 const groups: [name: string, lines: string[]][] = [
   [
     "Notes and work",
@@ -414,7 +412,6 @@ const groups: [name: string, lines: string[]][] = [
   ],
 ];
 
-/** The icon picker's emoji, in groups, in the order it shows them. */
 export const EMOJI_GROUPS: EmojiGroup[] = groups.map(([name, lines]) => ({
   name,
   entries: lines.map((line) => {
@@ -423,16 +420,8 @@ export const EMOJI_GROUPS: EmojiGroup[] = groups.map(([name, lines]) => ({
   }),
 }));
 
-/** What a search's matches are shown under, as one group. */
 export const RESULTS = "Results";
 
-/**
- * With no query, every group in order. With one, a single "Results" group of the emoji
- * that have a word (or a group name) starting with each word of the query, best first:
- * an emoji's own first words beat its later ones, and those beat its group's name, so
- * "heart" leads with ❤️ rather than 😍. Empty when nothing matches. An emoji in two
- * groups shows once.
- */
 export function searchEmoji(query: string): EmojiGroup[] {
   const terms = query.toLowerCase().split(/\s+/).filter(Boolean);
   const seen = new Set<string>();

@@ -36,10 +36,8 @@ const CommandDialog = ({
   commandProps,
   ...props
 }: DialogProps & {
-  /** Read by screen readers only; Radix requires a dialog title. */
   title?: string
   description?: string
-  /** Passed to cmdk, e.g. `shouldFilter={false}` when results are filtered by hand. */
   commandProps?: React.ComponentPropsWithoutRef<typeof CommandPrimitive>
 }) => {
   return (

@@ -11,7 +11,6 @@ export default async function NotesLoginPage({
   searchParams: Promise<{ next?: string; error?: string }>;
 }) {
   const { next, error } = await searchParams;
-  // Already logged in: carry on to wherever the login was for (e.g. an OAuth consent).
   if (await hasSession()) redirect(safeNext(next));
 
   return (
