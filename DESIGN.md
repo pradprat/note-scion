@@ -63,7 +63,7 @@ typography:
     lineHeight: 1.55
   kbd:
     fontFamily: "DM Mono, ui-monospace, monospace"
-    fontSize: "0.6875rem"
+    fontSize: "0.625rem"
     fontWeight: 500
     lineHeight: 1rem
     letterSpacing: "0.025em"
@@ -135,7 +135,7 @@ components:
     backgroundColor: "{colors.paper-white}"
     textColor: "{colors.night-ink}"
     typography: "{typography.ui}"
-    padding: "0 16px"
+    padding: "0 12px"
     height: "48px"
   menu:
     backgroundColor: "{colors.paper-white}"
@@ -149,7 +149,7 @@ components:
     rounded: "{rounded.sm}"
     padding: "6px 8px"
   kbd-hint:
-    backgroundColor: "transparent"
+    backgroundColor: "{colors.paper-white}"
     textColor: "{colors.slate-pencil}"
     typography: "{typography.kbd}"
     rounded: "{rounded.sm}"
@@ -258,8 +258,8 @@ comes from size and from in-between weights (650 for headings and bold text, rat
 is code or a key.
 
 ### Hierarchy
-- **Display** (700, 2.25rem, line-height 1.25, -0.025em, balanced wrap): the page title
-  and the Trash heading. One per screen.
+- **Display** (700, 2.25rem, line-height 1.25, -0.025em, balanced wrap): the page title,
+  and the headings of Trash, Connected apps and the empty workspace. One per screen.
 - **Headline** (650, 1.875rem, 1.3): Heading 1 in the editor.
 - **Title** (650, 1.45rem, 1.3): Heading 2 in the editor.
 - **Subtitle** (650, 1.2rem, 1.3): Heading 3 in the editor.
@@ -269,9 +269,8 @@ is code or a key.
   and the save status.
 - **Label** (400–500, 0.75rem): menu group headings, item descriptions, timestamps and
   help text, in muted color.
-- **Kbd** (DM Mono 500, 0.6875rem, 1rem line, uppercase, slight tracking): the `Ctrl K`
-  hint and other key labels. The shortcut hints inside the `/` menu rows stay at
-  0.625rem.
+- **Kbd** (DM Mono 500, 0.625rem, 1rem line, uppercase, slight tracking): the `Ctrl K`
+  hint and the shortcut hints in the `/` menu rows.
 
 ### Named Rules
 **The 650 Rule.** Headings and bold text in the editor use weight 650, not 700. Only the
@@ -290,8 +289,8 @@ from 640px up. The page starts 40px below the top bar on phones and 64px on wide
 screens, and there's a click-to-write area below the last block that's at least 35% of
 the viewport tall.
 
-Spacing follows Tailwind's 4px grid. Rows in the sidebar are 32px (28px for icon
-buttons). Blocks in the editor are 0.35em apart, with more space above headings (1.4em,
+Spacing follows Tailwind's 4px grid. Rows in the sidebar are 32px (icon buttons are 28px
+in the sidebar header and 24px on page rows). Blocks in the editor are 0.35em apart, with more space above headings (1.4em,
 1.2em, 1em). Lists indent 1.6em.
 
 Below 768px the sidebar becomes a sheet. Input type matters as much as width:
@@ -343,8 +342,8 @@ Precise and plain: shadcn's button at exact sizes, with no custom shapes.
 - **Outline:** a 1px Pale Rule stroke on the page color. Hover fills it with Frost Paper.
 - **Ghost:** no fill until hover, then Frost Paper (Graphite in dark mode). This is the
   workhorse for toolbar and row actions.
-- **Icon:** 28px square in the sidebar and 36px in lists, 40px on coarse pointers, with
-  a 16px Lucide icon in muted color. In the trash, the delete action turns Signal Red on
+- **Icon:** 28px square in the sidebar header (24px with a 14px icon on page rows) and
+  36px in lists, 40px on coarse pointers, with a 16px Lucide icon in muted color. In the trash, the delete action turns Signal Red on
   hover.
 - **Focus:** a 2px Slate Pencil ring with a 2px offset. Elements that aren't shadcn
   components fall back to a 2px foreground outline with a 2px offset.
@@ -359,7 +358,8 @@ Precise and plain: shadcn's button at exact sizes, with no custom shapes.
   "@Today", then "@Yesterday", then in full. It takes the title's ink, with only the
   "@" muted, because there the date is the title. Everywhere else a title shows (sidebar,
   breadcrumb, switcher, sub-page links, trash) the date reads as a word without the
-  "@": "Standup Today". Its placeholder ("Untitled") is muted text at 75% opacity (it is large text, so that still reads at 3:1).
+  "@": "Standup Today". Its placeholder ("Untitled") is muted text at full
+  strength.
 
 ### Navigation
 - **Sidebar:** Frost Paper (Deep Slate in dark mode). The workspace name sits in a 48px
@@ -375,7 +375,8 @@ Precise and plain: shadcn's button at exact sizes, with no custom shapes.
 - **Row actions:** with a mouse, a row's trash and + lie over the end of its title on
   the hover fill, only while the row is hovered or one of them has keyboard focus, so a
   title at rest has the whole row. On touch they fold into one 40px "⋯" that opens a
-  two-item menu (Add a page inside, Move to trash), with 40px items.
+  menu with 40px items: Add a page inside, the moves that apply (Move up, Move down, Move
+  into the page above, Move out a level), and Move to trash.
 - **Page tree from the keyboard:** one stop in the tab order, like a file tree. Up and
   Down move between visible pages, Right opens a page or steps into it, Left closes it or
   steps out to its parent, Home and End jump to the ends. Each row's link says whether
@@ -403,7 +404,7 @@ Precise and plain: shadcn's button at exact sizes, with no custom shapes.
   that closes the popover, puts the cursor in that block and scrolls it to the middle of
   the screen. "Mark as reviewed" at the foot clears the marks and sends focus back to the
   page. The owner's own next save clears them too.
-- **Conflict bar:** when a save meets a newer copy, a Frost Paper band (Graphite in dark
+- **Conflict bar:** when a save meets a newer copy, a Frost Paper band (Deep Slate in dark
   mode) sticks under the top bar, in the page's column. One plain sentence says what
   happened and what the choices do; its first words are weight 500 and the rest muted.
   The choices are outline buttons of equal weight: Keep both (only when the two sets of
@@ -468,7 +469,7 @@ Sonner, on the page color with a hairline border and the Overlay shadow. The und
 after a delete names the page in weight 500 and puts Undo as the only action.
 
 ### Kbd Hint
-A 4px-radius chip with a 1px border in DM Mono at 11px, uppercase and muted, for example
+A 4px-radius chip with a 1px border in DM Mono at 10px, uppercase and muted, for example
 `Ctrl K` next to Search. It's hidden on devices without hover.
 
 ### Editor Page (signature)
@@ -512,6 +513,17 @@ The page is the product, and its details are the system's distinctive work.
   color. The board's columns are Frost Paper at half strength with white cards. Row
   actions appear on hover and are always shown on touch screens, where a card's "Move to"
   is a native menu because drag doesn't work there.
+- **Picture:** its own block in a 6px-radius frame, never wider than the column. While it
+  loads, the frame is Frost Paper with a slow 1.4s pulse (none with reduced motion). A
+  picture that can't be loaded becomes a dashed hairline box with "This image couldn't be
+  loaded" in muted text. The caption under it is 14px muted text that can be edited in
+  place. Selected, the frame takes a 2px ring with a 2px offset.
+- **Table:** hairline cells with a 6em minimum width, a header row in weight 600 on Frost
+  Paper, and selected cells tinted with the text color at 8%. A wide table scrolls
+  sideways inside the column.
+- **Text and table toolbars:** a small Float-styled bar over a text selection (bold,
+  italic, underline, strikethrough, inline code, link) and another while the cursor is in
+  a table. They're the only floating toolbars on the page.
 - **Code:** DM Mono on Frost Paper with a hairline border, 6px radius for blocks and 4px
   for inline code.
 - **Placeholder:** shown only in the empty block holding the cursor, in muted text.
@@ -526,8 +538,8 @@ The page is the product, and its details are the system's distinctive work.
 - **Do** use Lifted Pencil (#8E9EAF), not Slate Pencil, for secondary text in dark mode.
 - **Do** set placeholders and stand-ins ("Untitled", "Empty", a caption prompt) in the
   secondary ink at full strength. Fading it with opacity drops it below 4.5:1.
-- **Do** show hover state with a Frost Paper fill (Graphite in dark mode) and a 120ms
-  ease-out color transition.
+- **Do** show hover state with a Frost Paper fill (Graphite in dark mode) and a short
+  color transition (120ms ease-out on sidebar rows, Tailwind's default 150ms on buttons).
 - **Do** let what opens grow out of what you touched (a page's row, a toggle's summary, the
   line a menu belongs to) on `cubic-bezier(0.16, 1, 0.3, 1)`, closing quicker than
   opening, with a fade-only path under `prefers-reduced-motion`. Nothing moves that you
@@ -546,8 +558,9 @@ The page is the product, and its details are the system's distinctive work.
   or AI badges. Claude's edits and pages look exactly like the owner's. Who made the last
   edit is said in words in the save status, and what changed is a slate rule in the
   margin until reviewed (the Authorship in Words Rule).
-- **Don't** add heavy chrome around the page: no cards inside cards, banners, thick
-  borders or floating toolbars. Chrome stays in the sidebar and the 48px top bar, and the
+- **Don't** add heavy chrome around the page: no cards inside cards, banners or thick
+  borders. The only floating toolbars are the small Float-styled ones that appear over a
+  text selection and inside a table. Chrome stays in the sidebar and the 48px top bar, and the
   page stays bare.
 - **Don't** put shadows on resting surfaces (page, sidebar, top bar, list rows) without a
   reason. Shadows mean "this floats".

@@ -8,6 +8,6 @@
 
 ## Checklist
 
-- [ ] `bun run typecheck`, `bun run lint` and `bun run build` pass
+- [ ] `bun run typecheck`, `bun run lint`, `bun run test` and `bun run build` pass
 - [ ] Schema changes (if any) are in `scripts/schema.sql` and safe to run again
-- [ ] Docs updated (README, `.env.example`) if behaviour or setup changed
+- [ ] Docs updated if behaviour or setup changed (`CHANGELOG.md`, README, `DESIGN.md`, `.env.example`)

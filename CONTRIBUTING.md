@@ -28,8 +28,9 @@ bun dev
 
 1. Fork the repo and create a branch from `main`.
 2. Keep the change focused. One fix or feature per pull request is easiest to review.
-3. Match the style around you. The code favours small components, plain names, and
-   comments that say *why*, not *what*.
+3. Match the style around you. The code favours small components and plain names, and
+   has no code comments: put the *why* in the commit message and the pull request
+   description instead.
 4. Check it before you push:
 
    ```sh
@@ -43,7 +44,10 @@ bun dev
    in-memory fake (`tests/support/fake-db.mts`). If you change a query in `src/lib/db.ts`
    or `src/lib/oauth.ts`, update the fake to match, or the tests will say they don't know it.
 
-5. Open a pull request that says what changed and how you tested it. Screenshots help for
+5. Update the docs that the change touches: `CHANGELOG.md` (under Unreleased) for anything
+   a user would notice, the README feature list, `DESIGN.md` for anything visual, and the
+   demo's sample pages (`src/app/demo/_lib/seed.ts`) when a feature can be shown there.
+6. Open a pull request that says what changed and how you tested it. Screenshots help for
    anything visible.
 
 CI runs the same four checks on every pull request.

@@ -61,7 +61,8 @@ at the top lists the change.
 **Organising**
 
 - **Nested pages**: a page tree in the sidebar, with drag-and-drop to nest and reorder (or
-  Alt Shift and an arrow key, or a page's ⋯ menu on a phone), and sub-page blocks inside pages. Give a page an icon from about 350 searchable emoji.
+  Alt Shift and an arrow key, or a page's ⋯ menu on a phone), and sub-page blocks inside
+  pages. Give a page an icon from about 350 searchable emoji.
 - **Resizable sidebar**: drag its right edge (208 to 480px) to fit long titles, and
   double-click the edge to reset it. The width is remembered across visits.
 - **Quick switcher**: `Ctrl K` / `⌘ K` searches titles and the text inside pages, or
@@ -71,7 +72,8 @@ at the top lists the change.
 **For Claude**
 
 - **MCP server** with ten tools: list, search, read, create, update, move and delete
-  pages, and read or add a picture (including a file, through a one-time upload link). Page bodies go in and out as Markdown.
+  pages, and read or add a picture (including a file, through a one-time upload link).
+  Page bodies go in and out as Markdown.
 - **You can see what Claude changed**: after Claude changes a page, its save status reads
   "Claude edited 4m ago" (or "Claude Code", or whichever app it was), and a quiet rule in
   the margin marks the blocks it added or changed since you last saved. Click the status
@@ -189,6 +191,7 @@ bun dev                      # http://localhost:3000
 | `bun run build` | Create the tables (if a database is configured) and build |
 | `bun run typecheck` | Type-check |
 | `bun run lint` | Lint |
+| `bun run test` | Run the tests (no database needed: they use an in-memory fake) |
 | `bun run db:migrate` | Create the tables |
 
 ### The demo
@@ -205,7 +208,9 @@ so every demo route is a static file and visitors never cost a server render.
 Next.js 15 (App Router, server actions), React 19, Tailwind CSS with
 [shadcn/ui](https://ui.shadcn.com), [Tiptap 3](https://tiptap.dev), and the
 [MCP TypeScript SDK](https://github.com/modelcontextprotocol/typescript-sdk). All data is
-one `notes_pages` table, a `notes_images` table for pasted pictures and three OAuth tables ([`scripts/schema.sql`](scripts/schema.sql)).
+one `notes_pages` table, a `notes_images` table for pictures, a `notes_image_uploads`
+table for one-time upload links, and three OAuth tables
+([`scripts/schema.sql`](scripts/schema.sql)).
 Page bodies are stored as Tiptap JSON and converted to and from Markdown for MCP.
 
 ```
@@ -215,8 +220,11 @@ src/
 │   ├── demo/            the public in-browser demo
 │   ├── _components/     editor, sidebar, quick switcher and the rest of the UI
 │   ├── api/mcp/         the MCP server
+│   ├── api/images/      serving pictures, and the one-time upload links
+│   ├── login/, session/ signing in and out
 │   ├── oauth/           the OAuth authorization server
 │   └── .well-known/     OAuth discovery documents
+├── components/ui/       shadcn/ui primitives
 └── lib/                 database access, sessions, OAuth, Markdown conversion
 ```
 

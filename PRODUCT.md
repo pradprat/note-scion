@@ -47,8 +47,10 @@ MCP plugin, or plain Markdown files:
 - **The owner's daily writing** happens in the workspace: a page tree in the sidebar, a
   Tiptap block editor, the `/` menu, `@` dates, the quick switcher (`Ctrl K` / `⌘ K`) and
   the trash. It's used on desktop and on phones.
-- **Claude** reaches the same pages over MCP at `/api/mcp`, through seven tools: list,
-  search, read, create, update, move and delete. Page bodies go in and out as Markdown.
+- **Claude** reaches the same pages over MCP at `/api/mcp`, through ten tools: list,
+  search, read, create, update, move and delete pages, plus `read_image`, `add_image` and
+  `start_image_upload` (a one-time link a file can be sent to) for pictures. Page bodies go
+  in and out as Markdown.
   claude.ai connects with OAuth 2.1 and sends the owner to an approval page on their own
   site. Claude Code can use OAuth or a static bearer token.
 - **Evaluation** happens in the public demo at `/demo`. It runs the whole workspace in the
@@ -59,10 +61,13 @@ MCP plugin, or plain Markdown files:
 
 ## Capabilities and Constraints
 
-- **Today's features:** block editor (headings, lists, to-dos, quotes, code blocks,
-  dividers, drag handles, Markdown shortcuts); nested pages with drag-and-drop and
-  sub-page blocks; relative `@` dates; full-text quick switcher; autosave with conflict
-  detection; trash with 30-day retention and undo; a Connected apps view that lists and
+- **Today's features:** block editor (headings, lists, to-dos, toggles, quotes, code
+  blocks, tables, dividers, drag handles, Markdown shortcuts, "Turn into" from the block
+  grip); pictures (paste or drop, with captions); a database block with Table and Board
+  views; nested pages with drag-and-drop, keyboard moves and sub-page blocks; page icons
+  from about 350 emoji; a resizable sidebar; relative `@` dates with a date picker;
+  full-text quick switcher with recent pages; autosave with conflict detection and Keep
+  both; marks and a list of what Claude changed, with Mark as reviewed; trash with 30-day retention and undo; a Connected apps view that lists and
   revokes OAuth clients; light and dark themes that follow the system.
 - **Single user, as built:** one password, a 30-day session cookie, no accounts. That's
   how the product works today. It hasn't been declared permanent.
