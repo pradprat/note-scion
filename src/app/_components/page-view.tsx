@@ -371,6 +371,9 @@ export default function PageView({ page, after }: { page: NotePage; after?: Reac
             </IconPicker>
           </div>
 
+          {/* The title is a text box, which a screen reader doesn't list among headings:
+              this gives the page its one level-1 heading to jump to. */}
+          <h1 className="sr-only">{tabTitle || "Untitled"}</h1>
           <TitleEditor
             ref={titleRef}
             title={page.title}

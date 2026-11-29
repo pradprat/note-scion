@@ -191,7 +191,7 @@ const TitleEditor = forwardRef<
   if (!editor) {
     return (
       <div className={TITLE_CLASS} aria-hidden>
-        {title ? titleText(title, null) : <span className="text-muted-foreground/60">Untitled</span>}
+        {title ? titleText(title, null) : <span className="text-muted-foreground">Untitled</span>}
       </div>
     );
   }

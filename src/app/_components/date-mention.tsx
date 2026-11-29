@@ -1,6 +1,6 @@
 "use client";
 
-import { forwardRef, useEffect, useImperativeHandle, useRef, useState } from "react";
+import { forwardRef, useEffect, useId, useImperativeHandle, useRef, useState } from "react";
 import { Extension } from "@tiptap/core";
 import { ReactRenderer } from "@tiptap/react";
 import Suggestion, { type SuggestionProps } from "@tiptap/suggestion";
@@ -9,6 +9,7 @@ import { DateMention } from "@/lib/date-mention";
 import { dateLabel, fullDate, shortDate, suggestDates, type DateSuggestion } from "@/lib/dates";
 import { cn } from "@/lib/utils";
 import { openDatePicker } from "./open-date-picker";
+import { optionId, useOwnedListbox } from "./menu-a11y";
 import { floatMenu } from "./slash-command";
 
 /* ---------- The chip ---------- */
@@ -148,6 +149,8 @@ export const DateMenu = forwardRef<DateMenuHandle, Pick<Props, "items" | "comman
 ) {
   const [selected, setSelected] = useState(0);
   const listRef = useRef<HTMLDivElement>(null);
+  const listId = useId();
+  useOwnedListbox(listId, items.length ? selected : null);
 
   useEffect(() => setSelected(0), [items]);
 
@@ -186,6 +189,7 @@ export const DateMenu = forwardRef<DateMenuHandle, Pick<Props, "items" | "comman
   return (
     <div
       ref={listRef}
+      id={listId}
       role="listbox"
       aria-label="Insert date"
       className="max-h-[var(--menu-max-h,none)] w-72 overflow-y-auto overscroll-contain rounded-md border bg-popover p-1 text-popover-foreground shadow-md"
@@ -196,6 +200,7 @@ export const DateMenu = forwardRef<DateMenuHandle, Pick<Props, "items" | "comman
         return (
           <button
             key={item.date}
+            id={optionId(listId, index)}
             type="button"
             role="option"
             aria-selected={index === selected}
