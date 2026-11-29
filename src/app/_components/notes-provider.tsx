@@ -4,6 +4,7 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useRef, use
 import { useParams, useRouter } from "next/navigation";
 import type { NoteNode } from "@/lib/types";
 import { useBackend } from "./backend";
+import { rememberOpened } from "./recent-pages";
 
 const EXPANDED_KEY = "notes:expanded";
 /** How long the "Moved to trash · Undo" toast stays up. */
@@ -129,6 +130,11 @@ export function NotesProvider({
       return next;
     });
   }, []);
+
+  // Remembered for the quick switcher, which offers recent pages first.
+  useEffect(() => {
+    if (activeId) rememberOpened(backend.demo, activeId);
+  }, [activeId, backend.demo]);
 
   // Keep the active page visible in the sidebar.
   useEffect(() => {

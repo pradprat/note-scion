@@ -3,7 +3,7 @@ import type { JSONContent } from "@tiptap/core";
 import { revalidateTag, unstable_cache } from "next/cache";
 import type { ImageType } from "./images";
 import { snippetAround } from "./snippet";
-import type { NoteNode, NotePage, NotePatch, SearchHit, TrashItem } from "./types";
+import type { McpBase, NoteNode, NotePage, NotePatch, SearchHit, TrashItem } from "./types";
 
 let client: NeonQueryFunction<false, false> | null = null;
 
@@ -83,7 +83,7 @@ export async function getPage(id: string): Promise<NotePage | null> {
 export async function loadPage(id: string): Promise<NotePage | null> {
   if (!isPageId(id)) return null;
   const rows = await sql()`
-    select id, parent_id, title, icon, position, content, updated_at, mcp_editor, mcp_edited_at
+    select id, parent_id, title, icon, position, content, updated_at, mcp_editor, mcp_edited_at, mcp_base
     from notes_pages where id = ${id} and deleted_at is null`;
   const row = rows[0];
   if (!row) return null;
@@ -92,7 +92,11 @@ export async function loadPage(id: string): Promise<NotePage | null> {
     content: (row.content as JSONContent | null) ?? null,
     updatedAt: iso(row.updated_at),
     mcpEdit: row.mcp_edited_at
-      ? { client: (row.mcp_editor as string | null) ?? null, at: iso(row.mcp_edited_at) }
+      ? {
+          client: (row.mcp_editor as string | null) ?? null,
+          at: iso(row.mcp_edited_at),
+          base: (row.mcp_base as McpBase | null) ?? null,
+        }
       : null,
   };
 }
@@ -147,6 +151,9 @@ export async function updatePage(
     if (!rows[0]) return { status: "missing" };
     return { status: "saved", updatedAt: iso(rows[0].updated_at) };
   }
+  // `mcp_base`: the first MCP edit since the owner's last save keeps the page as it was
+  // (the right-hand side reads the row before this update); later MCP edits leave it, and
+  // the owner's save clears it.
   const rows = await sql()`
     update notes_pages set
       title = case when ${hasTitle}::boolean then ${patch.title ?? ""}::text else title end,
@@ -155,6 +162,9 @@ export async function updatePage(
         then ${hasContent ? JSON.stringify(patch.content) : null}::jsonb else content end,
       mcp_editor = ${mcp?.mcpClient ?? null}::text,
       mcp_edited_at = case when ${mcp !== null}::boolean then now() else null end,
+      mcp_base = case when ${mcp !== null}::boolean
+        then coalesce(mcp_base, jsonb_build_object('title', title, 'icon', icon, 'content', content))
+        else null end,
       updated_at = now()
     where id = ${id}
       and deleted_at is null
@@ -168,6 +178,17 @@ export async function updatePage(
   }
   const exists = await sql()`select 1 from notes_pages where id = ${id} and deleted_at is null`;
   return exists[0] ? { status: "conflict" } : { status: "missing" };
+}
+
+/**
+ * The owner has looked over what MCP clients changed: forget the earlier version, so the
+ * changes are no longer marked. The page's version (`updated_at`) stays as it is, so an
+ * open editor's next save doesn't read as a conflict.
+ */
+export async function markReviewed(id: string): Promise<void> {
+  if (!isPageId(id)) return;
+  await sql()`update notes_pages set mcp_base = null where id = ${id} and mcp_base is not null`;
+  invalidate(pageTag(id));
 }
 
 /**

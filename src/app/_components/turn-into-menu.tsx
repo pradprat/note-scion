@@ -16,7 +16,7 @@ const KINDS: [BlockKind, string][] = [
   ["bulletList", "Bulleted list"],
   ["orderedList", "Numbered list"],
   ["taskList", "To-do list"],
-  ["toggle0", "Toggle list"],
+  ["toggle0", "Toggle"],
   ["toggle1", "Toggle heading 1"],
   ["toggle2", "Toggle heading 2"],
   ["toggle3", "Toggle heading 3"],

@@ -8,6 +8,7 @@ import { Check, LinkIcon, SmilePlus } from "lucide-react";
 import { toast } from "@/lib/toast";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import {
   Breadcrumb,
   BreadcrumbItem,
@@ -18,7 +19,7 @@ import {
 } from "@/components/ui/breadcrumb";
 import { comparable } from "@/lib/comparable";
 import { exactTime, timeAgo } from "@/lib/dates";
-import type { McpEdit, NotePage, NotePatch } from "@/lib/types";
+import type { McpBase, McpEdit, NotePage, NotePatch } from "@/lib/types";
 import { useBackend } from "./backend";
 import { useNotes } from "./notes-provider";
 import IconPicker from "./icon-picker";
@@ -27,6 +28,9 @@ import TopBar from "./top-bar";
 import TitleEditor, { type TitleEditorHandle } from "./title-editor";
 import TitleText, { useTitle } from "./title-text";
 import { applyRemoteContent } from "./remote-content";
+import { goToChange, revealChange, setChangesBase, useClaudeChanges, type ClaudeChange } from "./claude-changes";
+import { describe as inWords, diffUnits, unitsOf } from "@/lib/block-diff";
+import { mergeBlocks } from "@/lib/merge";
 
 type SaveStatus = "saved" | "unsaved" | "saving" | "error" | "conflict" | "missing";
 
@@ -41,6 +45,15 @@ const newer = (a: string, b: string) => Date.parse(a) > Date.parse(b);
  */
 const HoldSavesContext = createContext<(held: boolean) => void>(() => {});
 export const useHoldSaves = () => useContext(HoldSavesContext);
+
+/**
+ * For the demo's stand-in for Claude: where the page stands, and a way to bring the next
+ * change into view once it lands, the way the owner would scroll to it.
+ */
+const PageStatusContext = createContext<SaveStatus>("saved");
+export const usePageStatus = () => useContext(PageStatusContext);
+const RevealContext = createContext<() => void>(() => {});
+export const useRevealNextChange = () => useContext(RevealContext);
 
 /**
  * Batches edits into one debounced, strictly ordered save per pause in typing. Every save
@@ -62,6 +75,8 @@ function useAutosave(page: NotePage, applyRemote: (page: NotePage) => void) {
   const held = useRef(false);
   // The body as stored now, to tell an edit from the editor tidying what it loaded.
   const stored = useRef(comparable(page.content));
+  // The same stored copy as it is, for comparing both sides of a conflict with it.
+  const storedPage = useRef<McpBase>({ title: page.title, icon: page.icon, content: page.content });
 
   const hasPending = () => Object.keys(pending.current).length > 0;
 
@@ -89,6 +104,7 @@ function useAutosave(page: NotePage, applyRemote: (page: NotePage) => void) {
           if (result.status === "saved") {
             base.current = result.updatedAt;
             if (patch.content !== undefined) stored.current = comparable(patch.content);
+            storedPage.current = { ...storedPage.current, ...patch };
             blocked.current = false;
             setMcpEdit(null);
             setStatus(hasPending() ? "unsaved" : "saved");
@@ -153,6 +169,7 @@ function useAutosave(page: NotePage, applyRemote: (page: NotePage) => void) {
     }
     base.current = page.updatedAt;
     stored.current = comparable(page.content);
+    storedPage.current = { title: page.title, icon: page.icon, content: page.content };
     setMcpEdit(page.mcpEdit);
     applyRemote(page);
   }, [page, applyRemote]);
@@ -170,12 +187,45 @@ function useAutosave(page: NotePage, applyRemote: (page: NotePage) => void) {
     blocked.current = false;
     base.current = latest.updatedAt;
     stored.current = comparable(latest.content);
+    storedPage.current = { title: latest.title, icon: latest.icon, content: latest.content };
     setMcpEdit(latest.mcpEdit);
     applyRemote(latest);
     setStatus("saved");
   }, [backend, page.id, applyRemote]);
 
   const keepMine = useCallback(() => flush(true), [flush]);
+
+  /**
+   * "Keep both": takes the newer copy as the version to save on, puts the combined page
+   * in the editor, and saves it. If the page changes yet again meanwhile, that's a new
+   * conflict, as any save would be.
+   */
+  const keepBoth = useCallback(
+    async (latest: NotePage, merged: McpBase) => {
+      if (timer.current) clearTimeout(timer.current);
+      await chain.current;
+      base.current = latest.updatedAt;
+      stored.current = comparable(latest.content);
+      storedPage.current = { title: latest.title, icon: latest.icon, content: latest.content };
+      setMcpEdit(latest.mcpEdit);
+      applyRemote({ ...latest, ...merged });
+      const patch: NotePatch = {};
+      if (merged.title !== latest.title) patch.title = merged.title;
+      if (merged.icon !== latest.icon) patch.icon = merged.icon;
+      if (merged.content && comparable(merged.content) !== stored.current) patch.content = merged.content;
+      pending.current = patch;
+      blocked.current = false;
+      setStatus(hasPending() ? "unsaved" : "saved");
+      await flush();
+    },
+    [applyRemote, flush]
+  );
+
+  /** The owner has looked over the changes: stop marking them, here and in storage. */
+  const markReviewed = useCallback(async () => {
+    await backend.markReviewed(page.id);
+    setMcpEdit((edit) => edit && { ...edit, base: null });
+  }, [backend, page.id]);
 
   useEffect(() => {
     const onHide = () => {
@@ -196,18 +246,30 @@ function useAutosave(page: NotePage, applyRemote: (page: NotePage) => void) {
     };
   }, [flush]);
 
-  return { status, mcpEdit, schedule, flush, loadLatest, keepMine, hold };
+  return { status, mcpEdit, storedPage, schedule, flush, loadLatest, keepMine, keepBoth, markReviewed, hold };
 }
 
 /** `after` sits in the page column under the last block, outside the editable text. */
-export default function PageView({ page, after }: { page: NotePage; after?: React.ReactNode }) {
+export default function PageView({
+  page,
+  before,
+  after,
+}: {
+  page: NotePage;
+  /** Between the title and the body. */
+  before?: React.ReactNode;
+  after?: React.ReactNode;
+}) {
   const { ancestorsOf, patchNode, createPage } = useNotes();
   const router = useRouter();
-  const { href } = useBackend();
+  const backend = useBackend();
+  const { href } = backend;
   const [title, setTitle] = useState(page.title);
   const [icon, setIcon] = useState(page.icon);
   const [pickerOpen, setPickerOpen] = useState(false);
   const editorRef = useRef<Editor | null>(null);
+  // Also kept as state, for what has to follow the editor once it exists (the marks).
+  const [editor, setEditor] = useState<Editor | null>(null);
   const titleRef = useRef<TitleEditorHandle>(null);
 
   const applyRemote = useCallback(
@@ -221,15 +283,96 @@ export default function PageView({ page, after }: { page: NotePage; after?: Reac
     [patchNode]
   );
 
-  const { status, mcpEdit, schedule, flush, loadLatest, keepMine, hold } = useAutosave(page, applyRemote);
+  const { status, mcpEdit, storedPage, schedule, flush, loadLatest, keepMine, keepBoth, markReviewed, hold } =
+    useAutosave(page, applyRemote);
+
+  // Mark what Claude changed since the owner's last save. The new body is in the editor
+  // by now (applyRemote runs before this renders), so it's measured against the right copy.
+  const base = mcpEdit?.base ?? null;
+  useEffect(() => {
+    if (!editor) return;
+    setChangesBase(editor, base ? (base.content ?? { type: "doc", content: [] }) : null);
+  }, [editor, base]);
+  const { changes, summary } = useClaudeChanges(editor);
+
+  // Asked for just before an edit arrives: once it's marked, scroll to the newest change
+  // (the last one down the page). Stale after a few seconds, so a conflict or an edit
+  // that never came doesn't move the page later.
+  const revealAsked = useRef(0);
+  const revealNextChange = useCallback(() => {
+    revealAsked.current = Date.now();
+  }, []);
+  useEffect(() => {
+    const current = editorRef.current;
+    const target = [...changes].reverse().find((change) => change.at !== null);
+    if (!current || !target || Date.now() - revealAsked.current > 3000) return;
+    revealAsked.current = 0;
+    revealChange(current, target.at);
+  }, [changes]);
+  const review = base
+    ? [
+        ...(base.title !== title ? [{ text: `Renamed from “${base.title || "Untitled"}”`, at: null }] : []),
+        ...(base.icon !== icon
+          ? [{ text: base.icon ? (icon ? "Changed the icon" : "Removed the icon") : "Added an icon", at: null }]
+          : []),
+        ...changes,
+      ]
+    : [];
+
+  /** Both sides of a save conflict, measured against the copy they were both made on. */
+  const compare = useCallback(async (): Promise<Comparison> => {
+    const latest = await backend.getPage(page.id);
+    const current = editorRef.current;
+    if (!latest) return { kind: "missing" };
+    if (!current) return { kind: "error" };
+    const shared = storedPage.current;
+    let baseDoc, theirsDoc;
+    try {
+      baseDoc = current.schema.nodeFromJSON(shared.content ?? { type: "doc", content: [] });
+      theirsDoc = current.schema.nodeFromJSON(latest.content ?? { type: "doc", content: [] });
+    } catch {
+      return { kind: "error" };
+    }
+    const mineDoc = current.state.doc;
+    const blocks = (to: typeof mineDoc) => diffUnits(unitsOf(baseDoc), unitsOf(to), to.content.size).map(inWords);
+    const fields = (side: { title: string; icon: string | null }) => [
+      ...(side.title !== shared.title ? [`Renamed to “${side.title || "Untitled"}”`] : []),
+      ...(side.icon !== shared.icon ? [side.icon ? (shared.icon ? "Changed the icon" : "Added an icon") : "Removed the icon"] : []),
+    ];
+    const mine = { title, icon };
+    const pick = <T,>(ours: T, theirs: T, was: T): { value: T } | null =>
+      ours === was ? { value: theirs } : theirs === was || theirs === ours ? { value: ours } : null;
+    const mergedTitle = pick(mine.title, latest.title, shared.title);
+    const mergedIcon = pick(mine.icon, latest.icon, shared.icon);
+    const body = mergeBlocks(baseDoc, mineDoc, theirsDoc);
+    const reason = !mergedTitle
+      ? "Both versions changed the title."
+      : !mergedIcon
+        ? "Both versions changed the icon."
+        : !body.ok
+          ? body.reason
+          : null;
+    return {
+      kind: "ready",
+      latest,
+      theirs: [...fields(latest), ...blocks(theirsDoc)],
+      mine: [...fields(mine), ...blocks(mineDoc)],
+      merged:
+        mergedTitle && mergedIcon && body.ok
+          ? { title: mergedTitle.value, icon: mergedIcon.value, content: body.content }
+          : null,
+      reason,
+    };
+  }, [backend, page.id, storedPage, title, icon]);
 
   const ancestors = ancestorsOf(page.id);
 
   // The browser tab follows the title as it's typed, with its dates read relative to today.
   const tabTitle = useTitle(title);
   useEffect(() => {
-    document.title = `Notes | ${tabTitle}`;
-  }, [tabTitle]);
+    // The demo is named for the project, as its sidebar and its other tabs are.
+    document.title = `${backend.demo ? "note-scion demo" : "Notes"} | ${tabTitle}`;
+  }, [tabTitle, backend.demo]);
 
   const changeTitle = useCallback(
     (value: string) => {
@@ -249,8 +392,9 @@ export default function PageView({ page, after }: { page: NotePage; after?: Reac
   };
 
   const onEditorChange = useCallback((content: JSONContent) => schedule({ content }), [schedule]);
-  const onEditorReady = useCallback((editor: Editor) => {
-    editorRef.current = editor;
+  const onEditorReady = useCallback((ready: Editor) => {
+    editorRef.current = ready;
+    setEditor(ready);
   }, []);
 
   /** "/page" in the body: a new page inside this one. */
@@ -302,7 +446,15 @@ export default function PageView({ page, after }: { page: NotePage; after?: Reac
       <TopBar
         end={
           <>
-            <SaveIndicator status={status} mcpEdit={mcpEdit} onRetry={() => void flush()} />
+            <SaveIndicator
+              status={status}
+              mcpEdit={mcpEdit}
+              changes={review}
+              summary={summary}
+              onGo={(at) => editorRef.current && goToChange(editorRef.current, at)}
+              onReviewed={markReviewed}
+              onRetry={() => void flush()}
+            />
             <CopyLinkButton id={page.id} />
           </>
         }
@@ -339,7 +491,13 @@ export default function PageView({ page, after }: { page: NotePage; after?: Reac
       </TopBar>
 
       {(status === "conflict" || status === "missing") && (
-        <ConflictBar pageId={page.id} status={status} onLoadLatest={() => void loadLatest()} onKeepMine={() => void keepMine()} />
+        <ConflictBar
+          status={status}
+          compare={compare}
+          onLoadLatest={() => void loadLatest()}
+          onKeepMine={() => void keepMine()}
+          onKeepBoth={(latest, merged) => void keepBoth(latest, merged)}
+        />
       )}
 
       <article className="mx-auto w-full max-w-3xl px-6 pt-10 sm:px-16 sm:pt-16">
@@ -384,6 +542,7 @@ export default function PageView({ page, after }: { page: NotePage; after?: Reac
           />
         </header>
 
+        {before && <PageControls hold={hold} status={status} reveal={revealNextChange}>{before}</PageControls>}
         <NoteEditor
           content={page.content}
           onChange={onEditorChange}
@@ -392,7 +551,7 @@ export default function PageView({ page, after }: { page: NotePage; after?: Reac
           onCreateChild={createChild}
           onOpenPage={openPage}
         />
-        <HoldSavesContext.Provider value={hold}>{after}</HoldSavesContext.Provider>
+        {after && <PageControls hold={hold} status={status} reveal={revealNextChange}>{after}</PageControls>}
         {/* Mouse-only shortcut; from the keyboard the end of the page is Mod+End. */}
         <div aria-hidden className="h-[max(10rem,35vh)] cursor-text" onMouseDown={writeAtEnd} />
       </article>
@@ -400,19 +559,79 @@ export default function PageView({ page, after }: { page: NotePage; after?: Reac
   );
 }
 
-function ConflictBar({
-  pageId,
+function PageControls({
+  hold,
   status,
+  reveal,
+  children,
+}: {
+  hold: (held: boolean) => void;
+  status: SaveStatus;
+  reveal: () => void;
+  children: React.ReactNode;
+}) {
+  return (
+    <HoldSavesContext.Provider value={hold}>
+      <PageStatusContext.Provider value={status}>
+        <RevealContext.Provider value={reveal}>{children}</RevealContext.Provider>
+      </PageStatusContext.Provider>
+    </HoldSavesContext.Provider>
+  );
+}
+
+type Comparison =
+  | {
+      kind: "ready";
+      latest: NotePage;
+      /** What the newer version changed, in words. */
+      theirs: string[];
+      /** What your unsaved edits changed, in words. */
+      mine: string[];
+      /** Both sets of edits together, when they touch different blocks. */
+      merged: McpBase | null;
+      /** Why they can't be kept together. */
+      reason: string | null;
+    }
+  | { kind: "missing" }
+  | { kind: "error" };
+
+function ConflictBar({
+  status,
+  compare,
   onLoadLatest,
   onKeepMine,
+  onKeepBoth,
 }: {
-  pageId: string;
   status: "conflict" | "missing";
+  compare: () => Promise<Comparison>;
   onLoadLatest: () => void;
   onKeepMine: () => void;
+  onKeepBoth: (latest: NotePage, merged: McpBase) => void;
 }) {
   const { href } = useBackend();
-  const [showNewer, setShowNewer] = useState(false);
+  const [showChanges, setShowChanges] = useState(false);
+  const [comparison, setComparison] = useState<Comparison | "loading">("loading");
+
+  // Measured as the bar appears, so "Keep both" can say at once whether it's possible,
+  // and again when the changes are opened, in case the page moved on meanwhile.
+  const compareRef = useRef(compare);
+  compareRef.current = compare;
+  useEffect(() => {
+    if (status !== "conflict") return;
+    let live = true;
+    setComparison("loading");
+    compareRef
+      .current()
+      .then((result) => live && setComparison(result))
+      .catch(() => live && setComparison({ kind: "error" }));
+    return () => {
+      live = false;
+    };
+  }, [status, showChanges]);
+
+  const ready = comparison !== "loading" && comparison.kind === "ready" ? comparison : null;
+  const merged = ready?.merged ?? null;
+
   return (
     <div className="sticky top-12 z-10 border-y bg-muted px-6 py-2.5 sm:px-0">
       {/* Same column as the page text below, so the warning reads as part of the page. */}
@@ -420,30 +639,49 @@ function ConflictBar({
         <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
           {status === "conflict" ? (
             <>
-              {/* Only the message is the alert, so opening the newer version isn't read out again. */}
+              {/* Only the message is the alert, so opening the changes isn't read out again. */}
               <p role="alert" className="min-w-0 flex-1 basis-64">
                 <span className="font-medium">This page changed somewhere else</span>
                 <span className="text-muted-foreground">
                   {" "}
-                  since you opened it, in another tab or by Claude. Your recent edits aren&apos;t saved yet. The
-                  version you keep replaces the other one.
+                  since you opened it, in another tab or by Claude. Your recent edits aren&apos;t saved yet.
+                </span>
+                <span id="notes-keep-both-note" className="text-muted-foreground">
+                  {" "}
+                  {merged
+                    ? "Keep both to combine them, or keep one version in place of the other."
+                    : ready?.reason
+                      ? `${ready.reason} Keep one version: it replaces the other.`
+                      : "The version you keep replaces the other one."}
                 </span>
               </p>
-              {/* Neither choice is the obvious one, so neither looks like the default. */}
-              {/* The two choices stay side by side; on a phone the look-first button sits above them. */}
+              {/* Neither single version is the obvious choice, so neither looks like the default. */}
               <div className="flex min-w-0 flex-wrap items-center gap-2">
                 <Button
                   variant="ghost"
                   size="sm"
-                  aria-expanded={showNewer}
-                  aria-controls="notes-newer-version"
-                  onClick={() => setShowNewer((open) => !open)}
+                  aria-expanded={showChanges}
+                  aria-controls="notes-what-changed"
+                  onClick={() => setShowChanges((open) => !open)}
                   // The bar is already the muted fill a ghost hover uses: the page color shows instead.
-                  className={cn("-ml-3 hover:bg-background", COARSE_BUTTON)}
+                  className={cn("hover:bg-background", COARSE_BUTTON)}
                 >
-                  {showNewer ? "Hide the newer version" : "Show the newer version"}
+                  {showChanges ? "Hide what changed" : "See what changed"}
                 </Button>
-                <div className="flex gap-2">
+                <div className="flex flex-wrap gap-2">
+                  {ready && (
+                    // Focusable while it can't be used, so its reason (in the message) is read with it.
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      aria-disabled={!merged}
+                      aria-describedby="notes-keep-both-note"
+                      onClick={() => merged && onKeepBoth(ready.latest, merged)}
+                      className={cn("aria-disabled:cursor-default aria-disabled:opacity-50", COARSE_BUTTON)}
+                    >
+                      Keep both
+                    </Button>
+                  )}
                   <Button variant="outline" size="sm" onClick={onKeepMine} className={COARSE_BUTTON}>
                     Keep my version
                   </Button>
@@ -460,65 +698,101 @@ function ConflictBar({
                 <span className="text-muted-foreground"> Edits here can&apos;t be saved. Copy anything you need first.</span>
               </p>
               <Button asChild variant="outline" size="sm" className={cn("shrink-0", COARSE_BUTTON)}>
-                <Link href={href("/")}>Back to notes</Link>
+                <Link href={href("/")}>Back to your pages</Link>
               </Button>
             </>
           )}
         </div>
-        {status === "conflict" && showNewer && <NewerVersion id="notes-newer-version" pageId={pageId} />}
+        {status === "conflict" && showChanges && <WhatChanged id="notes-what-changed" comparison={comparison} />}
       </div>
     </div>
   );
 }
 
 /**
- * The stored copy that a conflict is about, read-only and as Markdown (the form Claude
- * reads and writes), so the choice between versions isn't made blind.
+ * What each side changed since the copy both were made on, in words, so the choice
+ * between versions isn't made blind. The whole newer page, as Markdown (the form Claude
+ * reads and writes), is one click further.
  */
-function NewerVersion({ id, pageId }: { id: string; pageId: string }) {
-  const backend = useBackend();
-  const { tree } = useNotes();
-  const [view, setView] = useState<{ title: string; body: string } | "loading" | "error" | "missing">("loading");
-
-  useEffect(() => {
-    let live = true;
-    (async () => {
-      try {
-        const [latest, { toMarkdown }] = await Promise.all([backend.getPage(pageId), import("@/lib/markdown")]);
-        if (!live) return;
-        if (!latest) return setView("missing");
-        const titleOf = (target: string) => tree.find((node) => node.id === target)?.title;
-        setView({ title: latest.title, body: toMarkdown(latest.content, titleOf) });
-      } catch {
-        if (live) setView("error");
-      }
-    })();
-    return () => {
-      live = false;
-    };
-  }, [backend, pageId, tree]);
-
+function WhatChanged({ id, comparison }: { id: string; comparison: Comparison | "loading" }) {
+  const [whole, setWhole] = useState(false);
   return (
-    <div id={id} className="mt-2.5 mb-1 max-h-[40vh] overflow-auto rounded-md border bg-background px-4 py-3">
-      {view === "loading" ? (
-        <p className="text-muted-foreground">Loading the newer version…</p>
-      ) : view === "error" ? (
+    <div
+      id={id}
+      className="mt-2.5 mb-1 max-h-[40vh] overflow-auto rounded-md border bg-background px-4 py-3 [@media(pointer:coarse)]:max-h-[30vh]"
+    >
+      {comparison === "loading" ? (
+        <p className="text-muted-foreground">Comparing the two versions…</p>
+      ) : comparison.kind === "error" ? (
         <p className="text-muted-foreground">Couldn&apos;t load the newer version. Check your connection and try again.</p>
-      ) : view === "missing" ? (
+      ) : comparison.kind === "missing" ? (
         <p className="text-muted-foreground">The newer version is gone: this page was deleted somewhere else.</p>
       ) : (
         <>
-          <p className="mb-2 font-medium">
-            <TitleText title={view.title || "Untitled"} />
-          </p>
-          {view.body ? (
-            <pre className="whitespace-pre-wrap break-words font-mono text-sm leading-[1.55] text-foreground">
-              {view.body}
-            </pre>
-          ) : (
-            <p className="text-muted-foreground">This version of the page is empty.</p>
-          )}
+          <div className="grid gap-x-8 gap-y-3 sm:grid-cols-2">
+            <ChangeList heading="Only in the newer version" items={comparison.theirs} />
+            <ChangeList heading="Only in yours" items={comparison.mine} />
+          </div>
+          <Button
+            variant="ghost"
+            size="sm"
+            aria-expanded={whole}
+            onClick={() => setWhole((open) => !open)}
+            className={cn("-ml-3 mt-2 text-muted-foreground", COARSE_BUTTON)}
+          >
+            {whole ? "Hide the whole newer page" : "Show the whole newer page"}
+          </Button>
+          {whole && <NewerPage page={comparison.latest} />}
         </>
+      )}
+    </div>
+  );
+}
+
+function ChangeList({ heading, items }: { heading: string; items: string[] }) {
+  return (
+    <section>
+      <h3 className="mb-1 text-xs font-medium text-muted-foreground">{heading}</h3>
+      {items.length ? (
+        <ul className="space-y-1">
+          {items.map((item, index) => (
+            <li key={index}>{item}</li>
+          ))}
+        </ul>
+      ) : (
+        <p className="text-muted-foreground">No changes to the text.</p>
+      )}
+    </section>
+  );
+}
+
+/** The newer copy, read-only, as Markdown. */
+function NewerPage({ page }: { page: NotePage }) {
+  const { tree } = useNotes();
+  const [body, setBody] = useState<string | null>(null);
+
+  useEffect(() => {
+    let live = true;
+    void import("@/lib/markdown").then(({ toMarkdown }) => {
+      const titleOf = (target: string) => tree.find((node) => node.id === target)?.title;
+      if (live) setBody(toMarkdown(page.content, titleOf));
+    });
+    return () => {
+      live = false;
+    };
+  }, [page, tree]);
+
+  return (
+    <div className="mt-1 border-t pt-3">
+      <p className="mb-2 font-medium">
+        <TitleText title={page.title || "Untitled"} />
+      </p>
+      {body === null ? (
+        <p className="text-muted-foreground">Loading…</p>
+      ) : body ? (
+        <pre className="whitespace-pre-wrap break-words font-mono text-sm leading-[1.55] text-foreground">{body}</pre>
+      ) : (
+        <p className="text-muted-foreground">This version of the page is empty.</p>
       )}
     </div>
   );
@@ -565,21 +839,38 @@ function CopyLinkButton({ id }: { id: string }) {
   );
 }
 
+type ReviewItem = { text: string; at: number | null } | ClaudeChange;
+
 /**
  * Where the page stands: "Saved", "Saving…", "Editing", or, when an MCP client made the
  * last edit, who and when ("Claude Code edited 4m ago"), in words and in the same quiet
  * style. Only the words sit in the live region, which stays mounted, so a screen reader
  * hears "Claude Code edited" once as the edit arrives, not again as the time counts up.
+ *
+ * While the changes since the owner's last save are known, the status opens a list of
+ * them in words; each one goes to its block, and "Mark as reviewed" clears the marks.
  */
 function SaveIndicator({
   status,
   mcpEdit,
+  changes,
+  summary,
+  onGo,
+  onReviewed,
   onRetry,
 }: {
   status: SaveStatus;
   mcpEdit: McpEdit | null;
+  changes: ReviewItem[];
+  summary: string;
+  onGo: (at: number) => void;
+  onReviewed: () => Promise<void>;
   onRetry: () => void;
 }) {
+  const [open, setOpen] = useState(false);
+  // Set when the popover closes because focus is going somewhere on purpose.
+  const handingOff = useRef(false);
+
   if (status === "error") {
     return (
       <Button variant="link" size="sm" onClick={onRetry} className="h-auto shrink-0 p-0 text-xs text-destructive">
@@ -588,6 +879,7 @@ function SaveIndicator({
     );
   }
   const edit = status === "saved" ? mcpEdit : null;
+  const who = edit ? (edit.client ?? "An MCP app") : null;
   const text = edit
     ? edit.client
       ? `${edit.client} edited`
@@ -599,27 +891,106 @@ function SaveIndicator({
         : status === "unsaved"
           ? "Editing"
           : "Not saved";
-  return (
-    <span
-      className={cn(
-        "flex min-w-0 items-baseline gap-1 text-xs text-muted-foreground",
-        (status === "conflict" || status === "missing") && "text-destructive"
-      )}
-    >
+
+  const words = (
+    <>
       {/* A long client name gives way before the time does. */}
       <span aria-live="polite" className="min-w-0 max-w-[8rem] truncate sm:max-w-[14rem]">
         {text}
+        {edit && summary && <span className="sr-only">: {summary}</span>}
       </span>
       {/* On a phone the top bar is too narrow for both, and the page name needs the room
-          more than the time does: there it reads "Claude edited". A real space inside, so
-          the two read as words, not "edited4m ago". */}
+          more than the time does: there it reads "Claude edited" (the list has the time).
+          A real space inside, so the two read as words, not "edited4m ago". */}
       {edit && (
         <span className="hidden shrink-0 sm:inline">
           {" "}
           <EditedAgo at={edit.at} />
         </span>
       )}
-    </span>
+    </>
+  );
+
+  const quiet = cn(
+    "flex min-w-0 items-baseline gap-1 text-xs text-muted-foreground",
+    (status === "conflict" || status === "missing") && "text-destructive"
+  );
+
+  if (!edit || !changes.length) return <span className={quiet}>{words}</span>;
+
+  const go = (at: number) => {
+    handingOff.current = true;
+    setOpen(false);
+    onGo(at);
+  };
+
+  const reviewed = async () => {
+    try {
+      await onReviewed();
+      handingOff.current = true;
+      setOpen(false);
+      // The status stops being a button: put focus back in the page, where it was going.
+      document.querySelector<HTMLElement>(".notes-editor")?.focus({ preventScroll: true });
+    } catch {
+      toast.error("Couldn't mark the changes as reviewed. Try again.", { id: "notes-review" });
+    }
+  };
+
+  return (
+    <Popover open={open} onOpenChange={setOpen}>
+      <PopoverTrigger
+        className={cn(
+          quiet,
+          "-mx-1.5 rounded px-1.5 py-1 underline decoration-dotted decoration-from-font underline-offset-[3px] transition-colors duration-[120ms] hover:bg-accent hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring data-[state=open]:bg-accent data-[state=open]:text-foreground [@media(pointer:coarse)]:py-2.5"
+        )}
+      >
+        {words}
+      </PopoverTrigger>
+      <PopoverContent
+        align="end"
+        className="w-[min(22rem,calc(100vw-2rem))] p-1"
+        onCloseAutoFocus={(event) => {
+          if (!handingOff.current) return;
+          handingOff.current = false;
+          event.preventDefault();
+        }}
+      >
+        <p className="px-2 pb-1.5 pt-2 text-sm">
+          <span className="font-medium">{who} edited this page</span>{" "}
+          <span className="text-muted-foreground">
+            <EditedAgo at={edit.at} />
+          </span>
+        </p>
+        <p className="px-2 pb-2 text-xs text-muted-foreground">Since you last saved it. Changed blocks are marked in the margin.</p>
+        <ul className="max-h-[50vh] overflow-y-auto">
+          {changes.map((change, index) => (
+            <li key={index}>
+              {change.at === null ? (
+                <p className="px-2 py-1.5 text-sm">{change.text}</p>
+              ) : (
+                <button
+                  type="button"
+                  onClick={() => go(change.at as number)}
+                  className="w-full rounded px-2 py-1.5 text-left text-sm transition-colors duration-[120ms] hover:bg-accent focus-visible:bg-accent focus-visible:outline-none [@media(pointer:coarse)]:py-2.5"
+                >
+                  {change.text}
+                </button>
+              )}
+            </li>
+          ))}
+        </ul>
+        <div className="mt-1 border-t px-1 pt-1">
+          <Button
+            variant="ghost"
+            size="sm"
+            onClick={() => void reviewed()}
+            className="w-full justify-start px-1 [@media(pointer:coarse)]:h-10"
+          >
+            Mark as reviewed
+          </Button>
+        </div>
+      </PopoverContent>
+    </Popover>
   );
 }
 

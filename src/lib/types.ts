@@ -20,6 +20,18 @@ export interface McpEdit {
   /** The client's registered name ("Claude", "Claude Code"); null for the static token. */
   client: string | null;
   at: string;
+  /**
+   * The page as the owner last left it, before the first MCP edit since then: what the
+   * changes are measured against. Null once the owner has reviewed them, and on pages
+   * edited before it was kept.
+   */
+  base: McpBase | null;
+}
+
+export interface McpBase {
+  title: string;
+  icon: string | null;
+  content: JSONContent | null;
 }
 
 export interface NotePatch {

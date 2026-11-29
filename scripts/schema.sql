@@ -23,6 +23,11 @@ create index if not exists notes_pages_deleted_idx on notes_pages (deleted_at) w
 alter table notes_pages add column if not exists mcp_editor text;
 alter table notes_pages add column if not exists mcp_edited_at timestamptz;
 
+-- The page as the owner last left it ({title, icon, content}), kept by the first MCP edit
+-- after the owner's last save, so the app can show what changed since. Cleared when the
+-- owner saves the page or marks the changes as reviewed.
+alter table notes_pages add column if not exists mcp_base jsonb;
+
 -- OAuth 2.1 for the notes MCP endpoint. Secrets, codes and tokens are stored as
 -- SHA-256 hashes only.
 create table if not exists oauth_clients (

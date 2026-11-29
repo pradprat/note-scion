@@ -190,6 +190,23 @@ describe("tools", () => {
     expect(db.page(id)?.mcp_edited_at).not.toBeNull();
   });
 
+  test("MCP edits keep the page as the owner left it, until the owner saves again", async () => {
+    const id = idIn((await call("create_page", { title: "Plan", markdown: "start" })).text);
+    // The owner writes the page; that's what Claude's changes are measured against.
+    const owned = { type: "doc", content: [{ type: "paragraph", content: [{ type: "text", text: "mine" }] }] };
+    await updatePage(id, { content: owned }, "owner");
+    expect((await loadPage(id))?.mcpEdit).toBeNull();
+
+    await call("update_page", { id, markdown: "first change", title: "Plan 2" });
+    await call("update_page", { id, markdown: "second change" });
+    // Both edits measure from the owner's copy, not from the first edit.
+    expect((await loadPage(id))?.mcpEdit?.base).toEqual({ title: "Plan", icon: null, content: owned });
+
+    await updatePage(id, { title: "Plan 3" }, "owner");
+    expect((await loadPage(id))?.mcpEdit).toBeNull();
+    expect(db.page(id)?.mcp_base).toBeNull();
+  });
+
   test("update_page in append mode adds to the end and keeps what was there", async () => {
     const id = idIn((await call("create_page", { title: "Log", markdown: "first" })).text);
     await call("update_page", { id, markdown: "second", mode: "append" });

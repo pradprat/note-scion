@@ -10,6 +10,7 @@ import {
   deleteForeverAction,
   emptyTrashAction,
   getPageAction,
+  markReviewedAction,
   movePageAction,
   restorePageAction,
   searchPagesAction,
@@ -34,6 +35,8 @@ export interface NotesBackend {
   /** The stored copy, never a cached one: used to resolve save conflicts. */
   getPage: (id: string) => Promise<NotePage | null>;
   updatePage: (id: string, patch: NotePatch, baseUpdatedAt: string | null) => Promise<UpdateResult>;
+  /** The owner has looked over what an MCP client changed: stop marking those changes. */
+  markReviewed: (id: string) => Promise<void>;
   trashPage: (id: string) => Promise<void>;
   restorePage: (id: string) => Promise<NoteNode | null>;
   deleteForever: (id: string) => Promise<void>;
@@ -73,6 +76,7 @@ export function ServerBackendProvider({ children }: { children: React.ReactNode 
       createPage: createPageAction,
       getPage: getPageAction,
       updatePage: updatePageAction,
+      markReviewed: markReviewedAction,
       trashPage: trashPageAction,
       restorePage: restorePageAction,
       deleteForever: deleteForeverAction,

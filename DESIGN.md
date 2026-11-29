@@ -63,7 +63,7 @@ typography:
     lineHeight: 1.55
   kbd:
     fontFamily: "DM Mono, ui-monospace, monospace"
-    fontSize: "0.625rem"
+    fontSize: "0.6875rem"
     fontWeight: 500
     lineHeight: 1rem
     letterSpacing: "0.025em"
@@ -194,8 +194,9 @@ any block, `@` dates set as quiet grey words, and sub-page links one text line t
 - Instrument Sans for everything, with DM Mono only for code and key hints.
 - Flat resting surfaces. Only things that float get a shadow.
 - Gently rounded corners (4–8px). Nothing is pill-shaped except the spinner.
-- Claude's edits look exactly like the owner's. Only the save status says who made the
-  last edit, in words.
+- Claude's edits look exactly like the owner's. The save status says who made the last
+  edit, in words, and a quiet rule in the margin marks the blocks it changed until the
+  owner has looked them over.
 - Keyboard hints are shown wherever there's a pointer to read them, and hidden on touch.
 
 ## Colors
@@ -268,8 +269,9 @@ is code or a key.
   and the save status.
 - **Label** (400–500, 0.75rem): menu group headings, item descriptions, timestamps and
   help text, in muted color.
-- **Kbd** (DM Mono 500, 0.625rem, 1rem line, uppercase, slight tracking): the `Ctrl K`
-  hint and other key labels.
+- **Kbd** (DM Mono 500, 0.6875rem, 1rem line, uppercase, slight tracking): the `Ctrl K`
+  hint and other key labels. The shortcut hints inside the `/` menu rows stay at
+  0.625rem.
 
 ### Named Rules
 **The 650 Rule.** Headings and bold text in the editor use weight 650, not 700. Only the
@@ -391,18 +393,45 @@ Precise and plain: shadcn's button at exact sizes, with no custom shapes.
   the exact time on hover, until the owner edits again. A long client name truncates
   before the time does. Below 640px the time is left out ("Claude Code edited"), so the
   page name keeps its room. Only the words are in the live region, so a screen reader
-  hears them once when the edit arrives, not every minute as the time counts up.
+  hears them once when the edit arrives, not every minute as the time counts up, with a
+  short summary of the changes ("Claude Code edited: added 1 to-do").
+- **Claude's changes:** while the page holds changes an MCP client made since the owner
+  last saved it, the save status is a quiet button (dotted underline, Frost Paper fill on
+  hover). It opens a Float popover, right-aligned: "Claude Code edited this page 4m ago"
+  in 14px, a 12px muted line, then the changes in words ("Added a to-do at the end:
+  “Book the cabin”", "Changed 2 paragraphs", "Renamed from “Plan”"). Each change is a row
+  that closes the popover, puts the cursor in that block and scrolls it to the middle of
+  the screen. "Mark as reviewed" at the foot clears the marks and sends focus back to the
+  page. The owner's own next save clears them too.
+- **Conflict bar:** when a save meets a newer copy, a Frost Paper band (Graphite in dark
+  mode) sticks under the top bar, in the page's column. One plain sentence says what
+  happened and what the choices do; its first words are weight 500 and the rest muted.
+  The choices are outline buttons of equal weight: Keep both (only when the two sets of
+  edits touch different blocks; otherwise it stays focusable at half opacity and the
+  sentence says where they meet), Keep my version, Keep the newer version. "See what
+  changed" opens a panel on the page color: two short lists in words, "Only in the newer
+  version" and "Only in yours", side by side from 640px, with the whole newer page as
+  Markdown one click further. The panel stops at 40% of the screen height, 30% on touch.
+- **Change marks:** a 2px Slate Pencil rule (Lifted Pencil in dark mode) in the left
+  margin beside each block Claude added or changed, 32px from the text where there's a
+  grip to clear and 14px on phones. Blocks that touch share one rule. It fades in over
+  240ms (none with reduced motion), holds no fill or color, and isn't clickable. List
+  items are marked one by one; removed blocks are only listed in words.
 - **Mobile:** the sidebar becomes a 288px sheet opened from the top bar.
 
 ### Named Rules
 **The Authorship in Words Rule.** Who changed a page is said in plain words where the
 save status lives: never as a badge, color, avatar, icon or AI styling, and never as a
-notification.
+notification. The one mark on the page itself is the change rule in the margin, a single
+slate line beside the changed blocks, there only until the owner has reviewed them.
 
 ### Menus (slash menu, quick switcher)
 - **Slash menu:** a 256px Float panel with 4px padding and a 320px maximum height. Each
   item has a 32px icon tile (a bordered square on the page color), a 14px name and a
-  12px muted description. The highlighted item fills with Frost Paper.
+  12px muted description. The highlighted item fills with Frost Paper. Items sit under
+  three 12px muted group headings, Basic, Lists and Inserts, with a hairline above each
+  group after the first. One "Toggle" stands for the toggle kinds; the toggle headings
+  come up when you type ("toggle", "h2").
 - **Placement (slash and `@` date menus):** 6px below the line being typed, or above it
   when the list doesn't fit below and there is more room above. Never over the line.
   The menu keeps its side while it still fits, and its height is capped at the room on
@@ -439,7 +468,7 @@ Sonner, on the page color with a hairline border and the Overlay shadow. The und
 after a delete names the page in weight 500 and puts Undo as the only action.
 
 ### Kbd Hint
-A 4px-radius chip with a 1px border in DM Mono at 10px, uppercase and muted, for example
+A 4px-radius chip with a 1px border in DM Mono at 11px, uppercase and muted, for example
 `Ctrl K` next to Search. It's hidden on devices without hover.
 
 ### Editor Page (signature)
@@ -465,8 +494,10 @@ The page is the product, and its details are the system's distinctive work.
 - **Link in the text:** the text's own ink, underlined in the secondary ink (Slate Pencil,
   Lifted Pencil in dark mode) with a 3px offset, since the underline is all that marks it.
   A plain click puts the cursor in it to edit; Ctrl or ⌘ and a click opens it.
-- **To-dos:** native checkboxes in the foreground color. A checked item turns muted and
-  is struck through.
+- **To-dos:** a drawn 16px box (20px on touch) with a 3px radius: a 1.5px Slate Pencil
+  outline on the page color (Lifted Pencil in dark mode), turning to the text color on
+  hover, and filled with the text color with the tick in the page color when checked. A
+  checked item turns muted and is struck through.
 - **Quote:** a 3px Night Ink rule on the left with 16px padding.
 - **Toggle:** a 16px chevron in a 24px gutter that turns down while the toggle is open, and
   a summary that reads as text or as Heading 1 to 3. The blocks inside align with the
@@ -513,7 +544,8 @@ The page is the product, and its details are the system's distinctive work.
 ### Don't:
 - **Don't** style anything Claude does with sparkles, gradients, glows, "magic" purples
   or AI badges. Claude's edits and pages look exactly like the owner's. Who made the last
-  edit is said in words in the save status (the Authorship in Words Rule).
+  edit is said in words in the save status, and what changed is a slate rule in the
+  margin until reviewed (the Authorship in Words Rule).
 - **Don't** add heavy chrome around the page: no cards inside cards, banners, thick
   borders or floating toolbars. Chrome stays in the sidebar and the 48px top bar, and the
   page stays bare.

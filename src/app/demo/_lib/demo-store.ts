@@ -157,8 +157,12 @@ const toNode = ({ id, parentId, title, icon, position }: StoredPage): NoteNode =
   icon,
   position,
 });
-// Pages saved before `mcpEdit` existed have none: read that as the owner's edit.
-const toPage = ({ deletedAt: _deleted, ...page }: StoredPage): NotePage => ({ ...page, mcpEdit: page.mcpEdit ?? null });
+// Pages saved before `mcpEdit` existed have none: read that as the owner's edit. Ones
+// saved before it kept the earlier version have no base to compare with.
+const toPage = ({ deletedAt: _deleted, ...page }: StoredPage): NotePage => ({
+  ...page,
+  mcpEdit: page.mcpEdit ? { ...page.mcpEdit, base: page.mcpEdit.base ?? null } : null,
+});
 
 /** The sidebar tree. The same array comes back until a title, icon or place changes. */
 export function getTree(): NoteNode[] {
@@ -298,7 +302,13 @@ export async function simulateClaudeEdit(id: string): Promise<void> {
     ...page,
     content: { type: "doc", content: [...head, ...extra] },
     updatedAt: at,
-    mcpEdit: { client: "Claude", at },
+    // The first edit since the visitor's last save keeps the page as they left it, as
+    // the real database does, so the changes can be shown against it.
+    mcpEdit: {
+      client: "Claude",
+      at,
+      base: page.mcpEdit?.base ?? { title: page.title, icon: page.icon, content: page.content },
+    },
   };
   commit({ ...current(), pages: pages.map((p) => (p.id === id ? next : p)) });
 }
@@ -361,6 +371,15 @@ export function createDemoBackend(): NotesBackend {
       };
       commit({ ...current(), pages: pages.map((p) => (p.id === id ? next : p)) });
       return { status: "saved", updatedAt: next.updatedAt };
+    },
+
+    async markReviewed(id) {
+      const { pages } = current();
+      const page = pages.find((p) => p.id === id && !p.deletedAt);
+      if (!page?.mcpEdit?.base) return;
+      // The version stays the same, so an open page's next save isn't a conflict.
+      const next: StoredPage = { ...page, mcpEdit: { ...page.mcpEdit, base: null } };
+      commit({ ...current(), pages: pages.map((p) => (p.id === id ? next : p)) });
     },
 
     async trashPage(id) {

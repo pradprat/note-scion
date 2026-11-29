@@ -8,6 +8,19 @@ All notable changes to note-scion are listed here. The format follows
 
 ### Added
 
+- You can see what Claude changed on a page. Blocks Claude added or changed since you
+  last saved the page get a quiet slate rule in the left margin, and the save status
+  ("Claude Code edited 4m ago") opens a list of the changes in words: "Added a to-do at
+  the end: “Book the cabin”", "Changed 2 paragraphs", "Renamed from “Plan”". Each one
+  takes you to its block. "Mark as reviewed" clears the marks, and so does your next edit
+  to the page. This works for edits made while the page was closed too: the first MCP
+  edit after your last save keeps the page as it was in a new `mcp_base` column (the
+  build adds it). A screen reader hears a short summary with the status.
+- "Keep both" after a save conflict. When your unsaved edits and the newer copy changed
+  different blocks (you typed in a paragraph while Claude added a to-do, say), one click
+  puts both together and saves. When they changed the same block, the button stays
+  greyed and the bar says where they meet ("Both versions changed the same to-do list.").
+
 - The sidebar resizes. Drag its right edge to anywhere from 208 to 480px wide, and
   double-click the edge to go back to 256px. From the keyboard, focus the edge and use
   the arrow keys, Home and End, or Enter to reset. The width is kept in a
@@ -46,6 +59,30 @@ All notable changes to note-scion are listed here. The format follows
 
 ### Changed
 
+- The quick switcher offers the five pages you opened last first, before the rest of the
+  tree. The list is kept in this browser only.
+- To-do checkboxes are drawn from the slate colors instead of left to the browser: an
+  outlined box that fills with the text color when checked. In dark mode they no longer
+  look like grey, disabled squares.
+- In the demo, the browser tab reads "note-scion demo | <page>", as the demo's other
+  tabs and its sidebar do. Your own copy keeps "Notes | <page>".
+- "Your workspace is empty" and the demo's "This page isn't here" use the same large
+  heading as the trash and connected apps. The deleted-page bar's button reads "Back to
+  your pages".
+- The `/` menu is grouped (Basic, Lists, Inserts) and shorter: 14 items instead of 17.
+  "Toggle list" is now "Toggle", and the three toggle headings come up when you type
+  "toggle" or "h1" to "h3", as they always could in Turn into. Table reads "A simple grid
+  of cells" and Database "Rows with properties, Table and Board views", so the two are
+  easier to tell apart.
+- The demo's Claude edit is easier to see. When the simulated edit lands, the page scrolls
+  to the new to-do, and the line beside the button says what happened and where to look
+  (or, if you were typing, to choose what to keep). On a phone the button sits under the
+  page title, so it's on screen without scrolling.
+- A save conflict shows what changed before you choose. "See what changed" (it was "Show
+  the newer version") lists both sides in words, "Only in the newer version" and "Only in
+  yours", measured against the copy you both started from. The whole newer page as
+  Markdown is one click further. The panel is shorter on touch screens, where the
+  keyboard takes room too.
 - The page icon picker offers about 350 emoji instead of 48, in groups (notes and work,
   ideas and status, tech, home, travel, nature, food, activities, people and symbols),
   with a search field at the top. Typing shows the matches as one grid, best first

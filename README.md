@@ -39,7 +39,8 @@ any MCP client.
 Every feature below works in the [demo](https://notes.pradprat.blue/demo), except Claude:
 there, pages live in your browser's storage, so no MCP server can reach them. Instead, a
 button on the demo's "Working with Claude" page simulates an edit from Claude, so you can
-see one arrive.
+see one arrive: the page scrolls to the new to-do, marked in the margin, and the status
+at the top lists the change.
 
 **Writing**
 
@@ -53,7 +54,8 @@ see one arrive.
 - **Dates that stay true**: type `@` for Today, Tomorrow, "next friday" or any date. They
   read as relative dates and stay correct as the days pass.
 - **Autosave with conflict detection**: edits save as you type. If Claude or another tab
-  changed the page in the meantime, you choose which version to keep, so nothing is
+  changed the page in the meantime, you see what each side changed, in words, and keep
+  both when they touched different blocks, or choose one version, so nothing is
   silently overwritten.
 
 **Organising**
@@ -63,16 +65,18 @@ see one arrive.
 - **Resizable sidebar**: drag its right edge (208 to 480px) to fit long titles, and
   double-click the edge to reset it. The width is remembered across visits.
 - **Quick switcher**: `Ctrl K` / `⌘ K` searches titles and the text inside pages, or
-  starts a new page.
+  starts a new page. Before you type, it offers the pages you opened last.
 - **Trash**: deleted pages wait 30 days, with an undo right after a delete.
 
 **For Claude**
 
 - **MCP server** with ten tools: list, search, read, create, update, move and delete
   pages, and read or add a picture (including a file, through a one-time upload link). Page bodies go in and out as Markdown.
-- **You can see who edited a page last**: after Claude changes a page, its save status
-  reads "Claude edited 4m ago" (or "Claude Code", or whichever app it was) until you
-  edit it again.
+- **You can see what Claude changed**: after Claude changes a page, its save status reads
+  "Claude edited 4m ago" (or "Claude Code", or whichever app it was), and a quiet rule in
+  the margin marks the blocks it added or changed since you last saved. Click the status
+  for the changes in words, each one a link to its block, and "Mark as reviewed" when
+  you've looked them over. Your next edit to the page clears them too.
 - **OAuth 2.1** with dynamic client registration, PKCE and rotating refresh tokens, so
   claude.ai connects with nothing but a URL. **Connected apps** lists and revokes access.
 

@@ -14,6 +14,7 @@ import {
 import type { NoteNode, SearchHit } from "@/lib/types";
 import { titleText } from "@/lib/title-dates";
 import { useBackend } from "./backend";
+import { readRecent } from "./recent-pages";
 import { useNow } from "./title-text";
 import { useNotes } from "./notes-provider";
 
@@ -58,7 +59,7 @@ function SwitcherBody({
   onSelect: (value: string) => void;
 }) {
   const router = useRouter();
-  const { href, searchPages } = useBackend();
+  const { href, searchPages, demo } = useBackend();
   const { tree, ancestorsOf, addPage, activeId } = useNotes();
   const [query, setQuery] = useState("");
   const [textHits, setTextHits] = useState<SearchHit[]>([]);
@@ -72,7 +73,13 @@ function SwitcherBody({
   // Titles are all in the sidebar tree already: match them instantly, best match first.
   const titleHits = useMemo(() => {
     if (!q) {
-      return tree.filter((node) => node.id !== activeId).slice(0, 8);
+      // The pages opened last come first, then the tree in order.
+      const byId = new Map(tree.map((node) => [node.id, node]));
+      const recent = readRecent(demo)
+        .map((id) => byId.get(id))
+        .filter((node): node is NoteNode => Boolean(node));
+      const seen = new Set(recent.map((node) => node.id));
+      return [...recent, ...tree.filter((node) => !seen.has(node.id))].filter((node) => node.id !== activeId).slice(0, 8);
     }
     return tree
       .map((node) => {
@@ -86,7 +93,7 @@ function SwitcherBody({
       .slice(0, 8)
       .map((hit) => hit.node);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [tree, q, activeId, today?.toDateString()]);
+  }, [tree, q, activeId, demo, today?.toDateString()]);
 
   // Text inside pages lives on the server (in the demo, in this browser).
   useEffect(() => {
