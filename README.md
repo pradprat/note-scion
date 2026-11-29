@@ -39,7 +39,8 @@ any MCP client.
 Every feature below works in the [demo](https://notes.pradprat.blue/demo), except Claude:
 there, pages live in your browser's storage, so no MCP server can reach them. Instead, a
 button on the demo's "Working with Claude" page simulates an edit from Claude, so you can
-see one arrive.
+see one arrive: the page scrolls to the new to-do, marked in the margin, and the status
+at the top lists the change.
 
 **Writing**
 

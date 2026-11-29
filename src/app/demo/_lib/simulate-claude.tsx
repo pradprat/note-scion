@@ -2,7 +2,8 @@
 
 import { useEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
-import { useHoldSaves } from "@/app/_components/page-view";
+import { cn } from "@/lib/utils";
+import { useHoldSaves, usePageStatus, useRevealNextChange } from "@/app/_components/page-view";
 import { simulateClaudeEdit } from "./demo-store";
 
 /** Long enough to click into the page and start typing, for a real conflict. */
@@ -16,11 +17,17 @@ const COUNTDOWN = 4;
  *
  * The page holds its autosave through the countdown. Otherwise anything typed would save
  * in under a second and only typing in the very last moment would ever conflict.
+ *
+ * When the edit lands, the page scrolls to it and a sentence says where to look: the new
+ * to-do, marked in the margin, and the status at the top that lists the change.
  */
-export default function SimulateClaude({ pageId }: { pageId: string }) {
+export default function SimulateClaude({ pageId, placement = "end" }: { pageId: string; placement?: "top" | "end" }) {
   const [left, setLeft] = useState<number | null>(null);
+  const [landed, setLanded] = useState(false);
   const timer = useRef<ReturnType<typeof setInterval> | null>(null);
   const holdSaves = useHoldSaves();
+  const reveal = useRevealNextChange();
+  const status = usePageStatus();
 
   // Leaving the page (or resetting the demo) calls the edit off.
   useEffect(
@@ -36,6 +43,7 @@ export default function SimulateClaude({ pageId }: { pageId: string }) {
     if (timer.current) return;
     let count = COUNTDOWN;
     setLeft(count);
+    setLanded(false);
     holdSaves(true);
     timer.current = setInterval(() => {
       count -= 1;
@@ -46,14 +54,21 @@ export default function SimulateClaude({ pageId }: { pageId: string }) {
       if (timer.current) clearInterval(timer.current);
       timer.current = null;
       setLeft(null);
-      void simulateClaudeEdit(pageId).finally(() => holdSaves(false));
+      reveal();
+      void simulateClaudeEdit(pageId).finally(() => {
+        holdSaves(false);
+        setLanded(true);
+      });
     }, 1000);
   };
 
   const waiting = left !== null;
 
   return (
-    <aside aria-label="Demo" className="mt-10 border-t pt-6 text-sm">
+    <aside
+      aria-label="Demo"
+      className={cn("text-sm", placement === "top" ? "mb-8 border-b pb-6" : "mt-10 border-t pt-6")}
+    >
       <p className="mb-4 max-w-[65ch] text-muted-foreground [text-wrap:pretty]">
         This demo can&apos;t reach Claude, so this button plays its part. It adds a to-do to the end of this page,
         as Claude would over MCP. To see a conflict, type something on the page while it counts down.
@@ -70,13 +85,20 @@ export default function SimulateClaude({ pageId }: { pageId: string }) {
           Simulate an edit from Claude
         </Button>
         {/* Announced once; the count itself only changes on screen. */}
-        <span aria-live="polite" className="text-muted-foreground tabular-nums">
-          {waiting && (
+        <span aria-live="polite" className="min-w-0 flex-1 basis-64 text-muted-foreground tabular-nums [text-wrap:pretty]">
+          {waiting ? (
             <>
               Claude edits this page in <span aria-hidden>{left}…</span>
               <span className="sr-only">a few seconds</span>
             </>
-          )}
+          ) : landed && status === "conflict" ? (
+            "Claude added a to-do while you were typing. Choose what to keep in the bar at the top."
+          ) : landed && status === "saved" ? (
+            <>
+              Claude added a to-do at the end, marked in the margin. The status at the top now says “Claude edited”:
+              open it to see the change.
+            </>
+          ) : null}
         </span>
       </div>
     </aside>

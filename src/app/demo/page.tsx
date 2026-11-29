@@ -19,18 +19,30 @@ export default function DemoPage() {
   return id ? <OpenPage id={id} /> : <FirstPage />;
 }
 
+const NARROW = "(max-width: 639px)";
+const watchNarrow = (listener: () => void) => {
+  const query = window.matchMedia(NARROW);
+  query.addEventListener("change", listener);
+  return () => query.removeEventListener("change", listener);
+};
+
 function OpenPage({ id }: { id: string }) {
   const read = useCallback(() => peekPage(id), [id]);
   // A save from another tab arrives here as a newer copy; the page view handles it.
   const page = useSyncExternalStore(subscribe, read, read);
+  // On a phone the button sits under the title, where it's seen without scrolling; the
+  // page then scrolls down to the to-do it adds.
+  const narrow = useSyncExternalStore(watchNarrow, () => window.matchMedia(NARROW).matches, () => false);
 
   if (!page) return <Missing />;
+  const claude = page.id === claudePageId();
   // Keyed so moving between pages remounts the editor with fresh state.
   return (
     <PageView
       key={page.id}
       page={page}
-      after={page.id === claudePageId() ? <SimulateClaude pageId={page.id} /> : null}
+      before={claude && narrow ? <SimulateClaude pageId={page.id} placement="top" /> : null}
+      after={claude && !narrow ? <SimulateClaude pageId={page.id} /> : null}
     />
   );
 }

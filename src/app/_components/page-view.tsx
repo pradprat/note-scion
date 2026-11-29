@@ -28,7 +28,7 @@ import TopBar from "./top-bar";
 import TitleEditor, { type TitleEditorHandle } from "./title-editor";
 import TitleText, { useTitle } from "./title-text";
 import { applyRemoteContent } from "./remote-content";
-import { goToChange, setChangesBase, useClaudeChanges, type ClaudeChange } from "./claude-changes";
+import { goToChange, revealChange, setChangesBase, useClaudeChanges, type ClaudeChange } from "./claude-changes";
 import { describe as inWords, diffUnits, unitsOf } from "@/lib/block-diff";
 import { mergeBlocks } from "@/lib/merge";
 
@@ -45,6 +45,15 @@ const newer = (a: string, b: string) => Date.parse(a) > Date.parse(b);
  */
 const HoldSavesContext = createContext<(held: boolean) => void>(() => {});
 export const useHoldSaves = () => useContext(HoldSavesContext);
+
+/**
+ * For the demo's stand-in for Claude: where the page stands, and a way to bring the next
+ * change into view once it lands, the way the owner would scroll to it.
+ */
+const PageStatusContext = createContext<SaveStatus>("saved");
+export const usePageStatus = () => useContext(PageStatusContext);
+const RevealContext = createContext<() => void>(() => {});
+export const useRevealNextChange = () => useContext(RevealContext);
 
 /**
  * Batches edits into one debounced, strictly ordered save per pause in typing. Every save
@@ -241,7 +250,16 @@ function useAutosave(page: NotePage, applyRemote: (page: NotePage) => void) {
 }
 
 /** `after` sits in the page column under the last block, outside the editable text. */
-export default function PageView({ page, after }: { page: NotePage; after?: React.ReactNode }) {
+export default function PageView({
+  page,
+  before,
+  after,
+}: {
+  page: NotePage;
+  /** Between the title and the body. */
+  before?: React.ReactNode;
+  after?: React.ReactNode;
+}) {
   const { ancestorsOf, patchNode, createPage } = useNotes();
   const router = useRouter();
   const backend = useBackend();
@@ -276,6 +294,21 @@ export default function PageView({ page, after }: { page: NotePage; after?: Reac
     setChangesBase(editor, base ? (base.content ?? { type: "doc", content: [] }) : null);
   }, [editor, base]);
   const { changes, summary } = useClaudeChanges(editor);
+
+  // Asked for just before an edit arrives: once it's marked, scroll to the newest change
+  // (the last one down the page). Stale after a few seconds, so a conflict or an edit
+  // that never came doesn't move the page later.
+  const revealAsked = useRef(0);
+  const revealNextChange = useCallback(() => {
+    revealAsked.current = Date.now();
+  }, []);
+  useEffect(() => {
+    const current = editorRef.current;
+    const target = [...changes].reverse().find((change) => change.at !== null);
+    if (!current || !target || Date.now() - revealAsked.current > 3000) return;
+    revealAsked.current = 0;
+    revealChange(current, target.at);
+  }, [changes]);
   const review = base
     ? [
         ...(base.title !== title ? [{ text: `Renamed from “${base.title || "Untitled"}”`, at: null }] : []),
@@ -505,6 +538,7 @@ export default function PageView({ page, after }: { page: NotePage; after?: Reac
           />
         </header>
 
+        {before && <PageControls hold={hold} status={status} reveal={revealNextChange}>{before}</PageControls>}
         <NoteEditor
           content={page.content}
           onChange={onEditorChange}
@@ -513,11 +547,31 @@ export default function PageView({ page, after }: { page: NotePage; after?: Reac
           onCreateChild={createChild}
           onOpenPage={openPage}
         />
-        <HoldSavesContext.Provider value={hold}>{after}</HoldSavesContext.Provider>
+        {after && <PageControls hold={hold} status={status} reveal={revealNextChange}>{after}</PageControls>}
         {/* Mouse-only shortcut; from the keyboard the end of the page is Mod+End. */}
         <div aria-hidden className="h-[max(10rem,35vh)] cursor-text" onMouseDown={writeAtEnd} />
       </article>
     </>
+  );
+}
+
+function PageControls({
+  hold,
+  status,
+  reveal,
+  children,
+}: {
+  hold: (held: boolean) => void;
+  status: SaveStatus;
+  reveal: () => void;
+  children: React.ReactNode;
+}) {
+  return (
+    <HoldSavesContext.Provider value={hold}>
+      <PageStatusContext.Provider value={status}>
+        <RevealContext.Provider value={reveal}>{children}</RevealContext.Provider>
+      </PageStatusContext.Provider>
+    </HoldSavesContext.Provider>
   );
 }
 

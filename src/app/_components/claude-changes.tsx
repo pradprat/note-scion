@@ -113,6 +113,13 @@ export function goToChange(editor: Editor, at: number) {
   target?.scrollIntoView({ block: "center", behavior: still ? "auto" : "smooth" });
 }
 
+/** Brings a change to the middle of the screen without moving focus or the cursor. */
+export function revealChange(editor: Editor, at: number) {
+  const dom = editor.view.nodeDOM(Math.min(at, editor.state.doc.content.size));
+  const still = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  if (dom instanceof HTMLElement) dom.scrollIntoView({ block: "center", behavior: still ? "auto" : "smooth" });
+}
+
 interface Mark {
   top: number;
   height: number;

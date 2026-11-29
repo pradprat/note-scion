@@ -51,6 +51,10 @@ All notable changes to note-scion are listed here. The format follows
 
 ### Changed
 
+- The demo's Claude edit is easier to see. When the simulated edit lands, the page scrolls
+  to the new to-do, and the line beside the button says what happened and where to look
+  (or, if you were typing, to choose what to keep). On a phone the button sits under the
+  page title, so it's on screen without scrolling.
 - A save conflict shows what changed before you choose. "See what changed" (it was "Show
   the newer version") lists both sides in words, "Only in the newer version" and "Only in
   yours", measured against the copy you both started from. The whole newer page as
