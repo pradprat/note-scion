@@ -11,25 +11,29 @@ import {
   loadPage,
   MoveError,
   movePage,
-  saveImage,
+  saveImageUpload,
   searchPages,
   trashPage,
   TRASH_DAYS,
   updatePage,
+  UPLOAD_LINK_MINUTES,
   type Writer,
 } from "@/lib/db";
+import { addImageToPage, APPEND_ATTEMPTS } from "@/lib/add-image";
 import { appendContent, fromMarkdown, toMarkdown } from "@/lib/markdown";
 import {
   CORS_HEADERS,
+  hashToken,
   issuerFor,
   json,
   MCP_PATH,
   preflight,
+  randomToken,
   resourceFor,
   SCOPE,
   verifyAccessToken,
 } from "@/lib/oauth";
-import { imageIdOf, imageUrl, sniffImageType } from "@/lib/images";
+import { IMAGE_UPLOAD_PATH, imageIdOf, MAX_IMAGE_BYTES, sniffImageType } from "@/lib/images";
 import type { NoteNode, NotePatch } from "@/lib/types";
 
 // Remote MCP server for the workspace (Streamable HTTP, stateless).
@@ -46,8 +50,6 @@ const MAX_ICON = 16;
 /** The most an image sent over MCP may weigh once decoded (its base64 must fit a 4.5 MB request). */
 const MAX_MCP_IMAGE_BYTES = 3_000_000;
 const MAX_MARKDOWN = 500_000;
-/** Tries an append makes in all when the page keeps changing under it (the first one included). */
-const APPEND_ATTEMPTS = 3;
 
 /**
  * Accepts either an OAuth access token issued for this endpoint (claude.ai and other
@@ -280,7 +282,7 @@ function buildServer(origin: string, writer: Writer): McpServer {
     "add_image",
     {
       title: "Add image",
-      description: `Add a picture to the end of a page. Pass the picture as base64 (PNG, JPEG, WebP or GIF, up to ${MAX_MCP_IMAGE_BYTES / 1_000_000} MB; not SVG) and the page id. It is kept by the app and shown on the page as its own block; read_page then shows it as ![description](/api/images/<id>). Shrink large pictures first: nothing is resized here.`,
+      description: `Add a picture to the end of a page. Pass the picture as base64 (PNG, JPEG, WebP or GIF, up to ${MAX_MCP_IMAGE_BYTES / 1_000_000} MB; not SVG) and the page id. It is kept by the app and shown on the page as its own block; read_page then shows it as ![description](/api/images/<id>). Shrink large pictures first: nothing is resized here. For a picture saved as a file, use start_image_upload instead: it takes the file as it is, and base64 written out by hand comes out corrupted.`,
       inputSchema: {
         id: pageId,
         data: z.string().min(1).max(Math.ceil((MAX_MCP_IMAGE_BYTES * 4) / 3) + 8).describe("The picture's bytes, base64-encoded (no data: prefix)"),
@@ -296,22 +298,44 @@ function buildServer(origin: string, writer: Writer): McpServer {
       }
       const type = sniffImageType(bytes);
       if (!type) return fail("Only PNG, JPEG, WebP and GIF pictures can be added.");
-      if (!(await getPage(id))) return fail(`No page with id ${id}.`);
 
-      const src = imageUrl(await saveImage(type, bytes));
-      const block = { type: "noteImage", attrs: { src, alt: (alt ?? "").trim() || "Image" } };
-      // Appends the way update_page does: only onto the version it read, again if the page moved on.
-      for (let attempt = 1; attempt <= APPEND_ATTEMPTS; attempt++) {
-        const page = await loadPage(id);
-        if (!page) return fail(`No page with id ${id}.`);
-        const content = appendContent(page.content, { type: "doc", content: [block] });
-        const result = await updatePage(id, { content }, writer, page.updatedAt);
-        if (result.status === "conflict") continue;
-        if (result.status === "missing") return fail(`No page with id ${id}.`);
-        return text(`Added the picture to "${page.title || "Untitled"}": ![${block.attrs.alt}](${src})`);
+      const result = await addImageToPage(id, type, bytes, alt ?? "", writer);
+      if (result.status === "missing") return fail(`No page with id ${id}.`);
+      if (result.status === "busy") {
+        return fail(
+          `The picture was kept, but the page was changed by someone else ${APPEND_ATTEMPTS} times in a row, so it isn't on the page. Retry add_image.`
+        );
       }
-      return fail(
-        `The picture was kept, but the page was changed by someone else ${APPEND_ATTEMPTS} times in a row, so it isn't on the page. Retry add_image.`
+      return text(`Added the picture to "${result.title}": ![${result.alt}](${result.src})`);
+    }
+  );
+
+  server.registerTool(
+    "start_image_upload",
+    {
+      title: "Start image upload",
+      description: `Get a one-time link for adding a picture file to the end of a page, for a picture saved on disk or larger than add_image takes. Upload the file's bytes to the link with an HTTP POST (the reply has the exact curl command); nothing else is needed, and the reply to that POST says where the picture landed. PNG, JPEG, WebP or GIF, up to ${MAX_IMAGE_BYTES / 1_000_000} MB; not SVG. The link works once, for ${UPLOAD_LINK_MINUTES} minutes, and only for this page. Prefer this to add_image whenever the picture is a file: writing out base64 by hand corrupts it.`,
+      inputSchema: {
+        id: pageId,
+        alt: z.string().max(300).optional().describe("A short description of the picture"),
+      },
+    },
+    async ({ id, alt }) => {
+      const page = await getPage(id);
+      if (!page) return fail(`No page with id ${id}.`);
+      const token = randomToken();
+      await saveImageUpload(hashToken(token), id, (alt ?? "").trim(), writer === "owner" ? null : writer.mcpClient);
+      const link = `${origin}${IMAGE_UPLOAD_PATH}${token}`;
+      return text(
+        [
+          `Upload link for "${page.title.trim() || "Untitled"}" (works once, for ${UPLOAD_LINK_MINUTES} minutes):`,
+          link,
+          "",
+          "Send the file's bytes as the request body:",
+          `curl -sS --data-binary @<path-to-file> ${link}`,
+          "",
+          "The reply says where the picture was added, as ![description](/api/images/<id>).",
+        ].join("\n")
       );
     }
   );

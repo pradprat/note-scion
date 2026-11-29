@@ -2,6 +2,8 @@
 // Shared by the browser (before upload) and the server (after), so both agree.
 
 export const IMAGE_PATH = "/api/images/";
+/** Where an upload link (start_image_upload) points; the one-time token follows. */
+export const IMAGE_UPLOAD_PATH = "/api/images/upload/";
 
 /** Types the app stores and shows. Not SVG: a vector image can carry script. */
 export const IMAGE_TYPES = ["image/png", "image/jpeg", "image/webp", "image/gif"] as const;

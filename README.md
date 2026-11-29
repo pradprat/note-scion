@@ -68,8 +68,8 @@ see one arrive.
 
 **For Claude**
 
-- **MCP server** with nine tools: list, search, read, create, update, move and delete
-  pages, and read or add a picture. Page bodies go in and out as Markdown.
+- **MCP server** with ten tools: list, search, read, create, update, move and delete
+  pages, and read or add a picture (including a file, through a one-time upload link). Page bodies go in and out as Markdown.
 - **You can see who edited a page last**: after Claude changes a page, its save status
   reads "Claude edited 4m ago" (or "Claude Code", or whichever app it was) until you
   edit it again.
@@ -163,6 +163,7 @@ weekly sync page"*.
 | `delete_page` | Send a page to the trash (restorable for 30 days) |
 | `read_image` | A picture on a page, as an image (from the path `read_page` shows) |
 | `add_image` | Add a picture (base64, up to 3 MB) to the end of a page |
+| `start_image_upload` | A one-time link (10 minutes) for sending a picture file, up to 4 MB, to the end of a page with `curl --data-binary @file` |
 
 ## Development
 

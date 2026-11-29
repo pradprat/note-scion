@@ -35,6 +35,14 @@ All notable changes to note-scion are listed here. The format follows
   let Claude see and add pictures; `add_image` takes PNG, JPEG, WebP and GIF up to 3 MB and
   doesn't resize. The demo keeps pictures in the page itself,
   shrunk to 1000px and about 300 KB.
+- Claude can add a picture file of any allowed size without corrupting it. `add_image`
+  needs the picture written out as base64, and a model retyping hundreds of kilobytes of
+  base64 garbles it. The new MCP tool `start_image_upload` (a page id and an optional
+  description) replies with a one-time link and the `curl --data-binary @file` command to
+  send the file to it, and the picture is added to the end of the page as Claude's edit.
+  A link works once, for 10 minutes, for that page only, and takes up to 4 MB; a wrong
+  file is refused without using it up. Links are kept, as hashes, in a new
+  `notes_image_uploads` table (the build adds it).
 
 ### Changed
 
