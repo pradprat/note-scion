@@ -71,6 +71,11 @@ describe("mergeBlocks", () => {
     expect(result).toEqual({ ok: false, reason: "Both versions changed “One”." });
   });
 
+  test("edits to the same list name the list, not its first item", () => {
+    const result = merge("- [ ] A\n- [ ] B", "- [ ] A, mine\n- [ ] B", "- [ ] A\n- [ ] B\n- [ ] C");
+    expect(result).toEqual({ ok: false, reason: "Both versions changed the same to-do list." });
+  });
+
   test("two additions at the same place conflict", () => {
     const result = merge("One", "One\n\nMine", "One\n\nTheirs");
     expect(result.ok).toBe(false);

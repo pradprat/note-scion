@@ -53,7 +53,8 @@ see one arrive.
 - **Dates that stay true**: type `@` for Today, Tomorrow, "next friday" or any date. They
   read as relative dates and stay correct as the days pass.
 - **Autosave with conflict detection**: edits save as you type. If Claude or another tab
-  changed the page in the meantime, you choose which version to keep, so nothing is
+  changed the page in the meantime, you see what each side changed, in words, and keep
+  both when they touched different blocks, or choose one version, so nothing is
   silently overwritten.
 
 **Organising**

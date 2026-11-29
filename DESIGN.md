@@ -397,6 +397,15 @@ Precise and plain: shadcn's button at exact sizes, with no custom shapes.
   that closes the popover, puts the cursor in that block and scrolls it to the middle of
   the screen. "Mark as reviewed" at the foot clears the marks and sends focus back to the
   page. The owner's own next save clears them too.
+- **Conflict bar:** when a save meets a newer copy, a Frost Paper band (Graphite in dark
+  mode) sticks under the top bar, in the page's column. One plain sentence says what
+  happened and what the choices do; its first words are weight 500 and the rest muted.
+  The choices are outline buttons of equal weight: Keep both (only when the two sets of
+  edits touch different blocks; otherwise it stays focusable at half opacity and the
+  sentence says where they meet), Keep my version, Keep the newer version. "See what
+  changed" opens a panel on the page color: two short lists in words, "Only in the newer
+  version" and "Only in yours", side by side from 640px, with the whole newer page as
+  Markdown one click further. The panel stops at 40% of the screen height, 30% on touch.
 - **Change marks:** a 2px Slate Pencil rule (Lifted Pencil in dark mode) in the left
   margin beside each block Claude added or changed, 32px from the text where there's a
   grip to clear and 14px on phones. Blocks that touch share one rule. It fades in over

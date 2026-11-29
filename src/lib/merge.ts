@@ -32,6 +32,25 @@ function blocksOf(doc: PMNode): PMNode[] {
 
 const keyOf = (node: PMNode) => JSON.stringify(node.toJSON());
 
+/** Blocks named by what they are: quoting their first words would point at one item. */
+const WHOLE: Record<string, string> = {
+  bulletList: "the same list",
+  orderedList: "the same numbered list",
+  taskList: "the same to-do list",
+  table: "the same table",
+  database: "the same database",
+  toggle: "the same toggle",
+  blockquote: "the same quote",
+};
+
+function whereTheyMeet(block: PMNode | undefined): string {
+  if (!block) return "Both versions changed the same part of the page.";
+  const whole = WHOLE[block.type.name];
+  if (whole) return `Both versions changed ${whole}.`;
+  const snippet = snippetOf(block);
+  return snippet ? `Both versions changed “${snippet}”.` : "Both versions changed the same part of the page.";
+}
+
 function hunks(base: PMNode[], other: PMNode[]): Hunk[] {
   const pairs = matchKeys(base.map(keyOf), other.map(keyOf));
   const result: Hunk[] = [];
@@ -62,12 +81,7 @@ export function mergeBlocks(base: PMNode, mine: PMNode, theirs: PMNode): MergeRe
       if (!meet(a, b)) continue;
       // The very same edit on both sides is no conflict.
       if (a.start === b.start && a.end === b.end && a.blocks.map(keyOf).join() === b.blocks.map(keyOf).join()) continue;
-      const block = shared[Math.min(a.start, b.start)];
-      const snippet = block ? snippetOf(block) : "";
-      return {
-        ok: false,
-        reason: snippet ? `Both versions changed “${snippet}”.` : "Both versions changed the same part of the page.",
-      };
+      return { ok: false, reason: whereTheyMeet(shared[Math.min(a.start, b.start)]) };
     }
   }
 
