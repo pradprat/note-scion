@@ -12,19 +12,16 @@ import TitleText from "./title-text";
 declare module "@tiptap/core" {
   interface Commands<ReturnType> {
     pageBlock: {
-      /** Replaces the typed "/page" with a new sub-page of this one, then opens it. */
       insertChildPage: (range: Range) => ReturnType;
     };
   }
 }
 
 interface PageBlockOptions {
-  /** Makes a page inside the open one and returns its id, or null if it failed. */
   createChild: () => Promise<string | null>;
   openPage: (id: string) => void;
 }
 
-/** The sub-page block as the editor shows it: the page's live icon and title. */
 function PageLinkView({ node }: ReactNodeViewProps) {
   const { tree } = useNotes();
   const { href } = useBackend();
@@ -43,7 +40,6 @@ function PageLinkView({ node }: ReactNodeViewProps) {
           </span>
         </Link>
       ) : (
-        // Trashed or deleted. Restoring the page from the trash brings the link back.
         <span className="notes-page-link-row" data-missing="">
           <span aria-hidden className="notes-page-link-icon">
             <FileX size={18} strokeWidth={1.75} />
@@ -66,10 +62,6 @@ export const PageBlock = PageLink.extend<PageBlockOptions, { busy: boolean }>({
 
   addNodeView() {
     return ReactNodeViewRenderer(PageLinkView, {
-      // A press on the link opens the page, so the editor stays out of it. Otherwise it
-      // would select the block on release, from the page it saw on press: if that page
-      // changed in between, ProseMirror threw ("Selection passed to setSelection must
-      // point at the current document"). Drags and drops are still the editor's.
       stopEvent: ({ event }) =>
         ["mousedown", "mouseup", "click", "auxclick"].includes(event.type) &&
         event.target instanceof Element &&
@@ -94,8 +86,6 @@ export const PageBlock = PageLink.extend<PageBlockOptions, { busy: boolean }>({
               const { doc } = editor.state;
               const $at = doc.resolve(Math.min(range.from, doc.content.size));
               const block = { type: this.name, attrs: { id } };
-              // On a line of its own the block takes the line's place; otherwise it goes
-              // in after the text, splitting the line there.
               const at =
                 $at.parent.isTextblock && $at.parent.content.size === 0 && $at.depth > 0
                   ? { from: $at.before(), to: $at.after() }

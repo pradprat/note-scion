@@ -1,4 +1,3 @@
-/** "3 hours ago", "yesterday". Call it in the browser only, so server and client agree. */
 const relative = new Intl.RelativeTimeFormat(undefined, { numeric: "auto" });
 
 export function ago(iso: string, now: number): string {

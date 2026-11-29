@@ -1,8 +1,3 @@
-/**
- * How a page body compares for saving (src/lib/comparable.ts):
- *
- *   bun test
- */
 import { describe, expect, test } from "bun:test";
 import { Editor } from "@tiptap/core";
 import { comparable } from "@/lib/comparable";

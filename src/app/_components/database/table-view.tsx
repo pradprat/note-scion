@@ -10,7 +10,6 @@ import { useStableKeys } from "./stable-keys";
 
 export type Apply = (change: (db: DatabaseData) => DatabaseData) => void;
 
-/** The least width of a column, in rem: a title needs room, a checkbox hardly any. */
 const MIN_WIDTH: Record<PropertyType, number> = {
   title: 12,
   text: 10,
@@ -22,16 +21,10 @@ const MIN_WIDTH: Record<PropertyType, number> = {
 };
 const ACTIONS = 2.5;
 
-/** A button at the end of a row or header: 28px, quiet until the row is under the pointer. */
 const ROW_BUTTON =
   "flex h-7 w-7 items-center justify-center rounded text-muted-foreground transition-opacity duration-120 hover:bg-accent hover:text-foreground focus-visible:opacity-100 focus-visible:ring-2 focus-visible:ring-ring [@media(pointer:coarse)]:h-10 [@media(pointer:coarse)]:w-10";
 const REVEALED = "opacity-0 group-hover/row:opacity-100 [@media(hover:none)]:opacity-100";
 
-/**
- * The rows and properties as a grid. Each cell is edited where it is; the arrow beside a
- * title opens the row. Built from divs with table roles: the page's own table styles
- * would otherwise reach into it.
- */
 export function TableView({ db, apply, openRow }: { db: DatabaseData; apply: Apply; openRow: (id: string) => void }) {
   const root = useRef<HTMLDivElement>(null);
   const keys = useStableKeys();
@@ -47,7 +40,6 @@ export function TableView({ db, apply, openRow }: { db: DatabaseData; apply: App
       id = next.id;
       return next.db;
     });
-    // Once the row is drawn, the cursor goes to its title.
     requestAnimationFrame(() =>
       requestAnimationFrame(() => root.current?.querySelector<HTMLElement>(`[data-row="${id}"] input`)?.focus())
     );

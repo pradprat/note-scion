@@ -2,7 +2,6 @@ import type { Config } from "tailwindcss";
 import { fontFamily } from "tailwindcss/defaultTheme";
 import animate from "tailwindcss-animate";
 
-// shadcn/ui's token set (components.json). The values live in src/app/globals.css.
 const config = {
   content: ["./src/**/*.{js,ts,jsx,tsx,mdx}"],
   theme: {
@@ -12,13 +11,9 @@ const config = {
     },
     extend: {
       transitionTimingFunction: {
-        // Arrives fast and settles: the page tree opening, the chevron turning.
         "out-expo": "cubic-bezier(0.16, 1, 0.3, 1)",
-        // A softer settle for the sidebar's longer slide, so it reads as one move.
         drawer: "cubic-bezier(0.32, 0.72, 0, 1)",
       },
-      // Named, because tailwindcss-animate also claims duration-*, which leaves arbitrary
-      // values like duration-[260ms] ambiguous and Tailwind quietly drops them.
       transitionDuration: {
         120: "120ms",
         180: "180ms",

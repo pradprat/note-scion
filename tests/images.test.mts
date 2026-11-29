@@ -1,7 +1,3 @@
-/**
- * Pasted images: the Markdown they read and write as, the type check on their first bytes,
- * and the two routes that keep and serve them, with no database (see support/fake-db.mts).
- */
 import { beforeEach, describe, expect, mock, test } from "bun:test";
 import { installFakeDb } from "./support/fake-db.mts";
 
@@ -10,7 +6,6 @@ const db = installFakeDb();
 process.env.NOTES_SESSION_SECRET = "a-throwaway-secret-for-tests-only";
 const { createSessionValue, SESSION_COOKIE } = await import("@/lib/session");
 
-// The routes read the session cookie through next/headers, which needs a running server.
 let cookieValue: string | undefined;
 mock.module("next/headers", () => ({
   cookies: async () => ({ get: (name: string) => (name === SESSION_COOKIE && cookieValue ? { value: cookieValue } : undefined) }),
@@ -176,7 +171,6 @@ describe("MCP image tools", () => {
     const seen = await tool("read_image", { image: path });
     expect(seen.isError).toBe(false);
     expect(seen.parts[0]).toEqual({ type: "image", data: png, mimeType: "image/png" });
-    // The bare id works too, and the owner's browser route is untouched.
     expect((await tool("read_image", { image: path.split("/").pop() })).isError).toBe(false);
   });
 
@@ -222,7 +216,6 @@ describe("MCP image tools", () => {
       const { reply, text, link, token } = await startUpload(id, "A big chart");
       expect(reply.isError).toBe(false);
       expect(text).toContain(`curl -sS --data-binary @<path-to-file> ${link}`);
-      // Only the hash is kept.
       expect([...db.uploads.keys()].join()).not.toContain(token);
 
       const response = await send(token, PNG);
@@ -234,7 +227,6 @@ describe("MCP image tools", () => {
 
       const read = pageText((await tool("read_page", { id })).parts);
       expect(read.trimEnd().endsWith(body.added)).toBe(true);
-      // Marked as Claude's edit, like any other MCP change.
       expect(db.page(id)!.mcp_edited_at).not.toBeNull();
 
       expect((await send(token, PNG)).status).toBe(404);

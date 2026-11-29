@@ -1,10 +1,5 @@
 import type { Snippet } from "./types";
 
-/**
- * A line of text around the first place `query` appears, split so the match can be
- * marked: a little context before it, more after, cut at word edges. Null when the
- * text doesn't contain the query.
- */
 export function snippetAround(text: string, query: string, before = 24, after = 64): Snippet | null {
   const flat = text.replace(/\s+/g, " ").trim();
   const q = query.trim();

@@ -43,19 +43,14 @@ import { useShell } from "./notes-shell";
 import { useNow, useTitle } from "./title-text";
 import { useReturnFocus } from "./use-return-focus";
 
-/** Touch screens get finger-sized rows and buttons; a mouse keeps the dense tree. */
 const COARSE_ROW = "[@media(pointer:coarse)]:h-10";
 const COARSE_ICON = "[@media(pointer:coarse)]:h-10 [@media(pointer:coarse)]:w-10";
-/** Small ghost icon button that sits on a sidebar row. */
 const ROW_ICON = cn(
   "h-6 w-6 shrink-0 rounded-md text-sidebar-foreground/70 hover:bg-sidebar-border hover:text-sidebar-accent-foreground [&_svg]:size-3.5",
   COARSE_ICON
 );
 const INDENT = 14;
-/** Hovering a collapsed page this long while dragging opens it. */
 const EXPAND_DELAY = 600;
-
-// ------------------------------------------------------------------ drag and drop
 
 type Zone = "before" | "after" | "inside";
 type Drop = { id: string; zone: Zone } | { id: null; zone: "root" };
@@ -64,7 +59,6 @@ interface DragContextValue {
   dragId: string | null;
   drop: Drop | null;
   start: (id: string) => void;
-  /** Works out the drop for the pointer over a row; null when it would be invalid. */
   over: (node: NoteNode, event: React.DragEvent<HTMLElement>) => boolean;
   overRoot: () => boolean;
   finish: () => void;
@@ -90,7 +84,6 @@ function DragProvider({ children }: { children: React.ReactNode }) {
     dragId,
     drop,
     start: (id) => {
-      // A page can't go inside itself or anything under it.
       forbidden.current = subtreeOf(id);
       setDragId(id);
     },
@@ -141,8 +134,6 @@ function DragProvider({ children }: { children: React.ReactNode }) {
         movePage(id, node.id, last(siblingsOf(node.id)));
         return;
       }
-      // Below an open page with sub-pages, the line sits above its first sub-page:
-      // that is where the page lands.
       const kids = siblingsOf(node.id);
       if (target.zone === "after" && isExpanded(node.id) && kids.length > 0) {
         movePage(id, node.id, kids[0].position - 1);
@@ -168,8 +159,6 @@ function DragProvider({ children }: { children: React.ReactNode }) {
   return <DragContext.Provider value={value}>{children}</DragContext.Provider>;
 }
 
-// ------------------------------------------------------------------------ sidebar
-
 export default function NotesSidebar() {
   const { childrenOf, addPage } = useNotes();
   const { openSwitcher, modKey } = useShell();
@@ -177,7 +166,6 @@ export default function NotesSidebar() {
   const pathname = usePathname();
   const { href, demo } = useBackend();
   const roots = childrenOf(null);
-  // Folded away on desktop: keep its links out of the tab order.
   const folded = !isMobile && state === "collapsed";
 
   return (
@@ -257,14 +245,12 @@ export default function NotesSidebar() {
             )}
           </SidebarMenu>
         </SidebarFooter>
-        {/* Desktop only: drag the edge to widen the tree for long titles. */}
         <SidebarResizeHandle />
       </Sidebar>
     </DragProvider>
   );
 }
 
-/** In place of Connected apps and Log out: where the demo's pages live, and starting over. */
 function DemoMenu() {
   const router = useRouter();
   const pathname = usePathname();
@@ -272,15 +258,12 @@ function DemoMenu() {
   const { reset, href } = useBackend();
   const [confirming, setConfirming] = useState(false);
   const [busy, setBusy] = useState(false);
-  // After Cancel or a reset, focus goes back to "Reset demo".
   const resetRef = useReturnFocus<HTMLButtonElement>(confirming);
 
   const startOver = async () => {
     setBusy(true);
     try {
       await reset?.();
-      // Already on the demo's home (the empty state): it opens the first sample itself.
-      // Pushing the same URL there would cancel that and leave the pane blank.
       if (pathname !== href("/") || activeId) router.push(href("/"));
     } finally {
       setBusy(false);
@@ -292,7 +275,6 @@ function DemoMenu() {
     <>
       <SidebarMenuItem>
         {confirming ? (
-          // The question gets its own line: beside two buttons it wrapped in the 256px rail.
           <div className="px-2 py-1 text-sm">
             <p className="mb-1.5 text-sidebar-foreground/80">Erase your changes?</p>
             <div className="flex justify-end gap-1">
@@ -325,16 +307,9 @@ function DemoMenu() {
   );
 }
 
-// ------------------------------------------------------------ keyboard in the tree
-
-/**
- * The page tree is one stop in the tab order. Only one row's link (and that row's own
- * buttons) can take Tab; the arrow keys move between rows, as in a file tree.
- */
 const TreeNavContext = createContext<{
   tabId: string | null;
   onFocusRow: (id: string) => void;
-  /** The keyboard moves, also offered in a row's touch menu. */
   move: (id: string, key: MoveKey) => void;
 }>({
   tabId: null,
@@ -346,12 +321,6 @@ type MoveKey = "ArrowUp" | "ArrowDown" | "ArrowLeft" | "ArrowRight";
 const MOVE_KEYS = new Set<string>(["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight"]);
 const MOVE_SHORTCUTS = "Alt+Shift+ArrowUp Alt+Shift+ArrowDown Alt+Shift+ArrowRight Alt+Shift+ArrowLeft";
 
-/**
- * Down/Up: next and previous visible page. Right: open a closed page, or step into an
- * open one. Left: close an open page, or step out to its parent. Home/End: first, last.
- * Alt+Shift with an arrow moves the page itself (see `useKeyboardMove`); plain Alt+Left
- * is the browser's Back.
- */
 function moveInTree(
   event: React.KeyboardEvent<HTMLElement>,
   toggle: (id: string) => void,
@@ -366,7 +335,6 @@ function moveInTree(
     return;
   }
   if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
-  // Rows still folding away (inert) are already gone as far as the keys go.
   const rows = Array.from(event.currentTarget.querySelectorAll<HTMLElement>("[data-tree-id]")).filter(
     (other) => !other.closest(".sidebar-sub-pages[inert]")
   );
@@ -403,11 +371,6 @@ function moveInTree(
   }
 }
 
-/**
- * Moving a page from the keyboard, the same moves as dragging: Up and Down past its
- * neighbour, Right into the page above it (as its last sub-page), Left out of its parent
- * to just after it. Focus stays on the page, and a screen reader hears where it went.
- */
 function useKeyboardMove(navRef: React.RefObject<HTMLElement | null>) {
   const { tree, childrenOf, movePage, isExpanded, toggleExpanded } = useNotes();
   const today = useNow();
@@ -463,7 +426,6 @@ function useKeyboardMove(navRef: React.RefObject<HTMLElement | null>) {
     }
     movePage(id, to.parentId, to.position);
     setSaid(`Moved ${name(node)} ${to.words}`);
-    // The row may be drawn anew under its new parent: put focus back on it once it is.
     requestAnimationFrame(() =>
       requestAnimationFrame(() =>
         navRef.current?.querySelector<HTMLElement>(`[data-tree-id="${CSS.escape(id)}"]`)?.focus()
@@ -482,8 +444,6 @@ function PageList({ roots, onAdd }: { roots: NoteNode[]; onAdd: () => void }) {
   const { move, said } = useKeyboardMove(navRef);
   const rootTarget = drop?.zone === "root";
 
-  // The row that takes Tab: the last one focused, else the open page, else the first,
-  // as long as it's showing (not inside a closed page).
   const shown = new Set<string>();
   const walk = (parentId: string | null) => {
     for (const node of childrenOf(parentId)) {
@@ -511,7 +471,6 @@ function PageList({ roots, onAdd }: { roots: NoteNode[]; onAdd: () => void }) {
           </TreeNavContext.Provider>
         )}
       </nav>
-      {/* With no pages yet, the empty state's own button is the one to press. */}
       {roots.length > 0 && (
         <SidebarMenu className="mt-0.5">
           <SidebarMenuItem>
@@ -522,7 +481,6 @@ function PageList({ roots, onAdd }: { roots: NoteNode[]; onAdd: () => void }) {
           </SidebarMenuItem>
         </SidebarMenu>
       )}
-      {/* The empty space under the tree takes a page back to the top level. */}
       <div
         className={cn(
           "mt-1 min-h-10 flex-1 rounded-md transition-colors",
@@ -580,7 +538,6 @@ function AddButton({
   );
 }
 
-/** The page's icon, or a spinner while its link is still loading. Renders inside the <Link>. */
 function TreeIcon({ icon }: { icon: string | null }) {
   const { pending } = useLinkStatus();
   return (
@@ -594,26 +551,14 @@ function TreeIcon({ icon }: { icon: string | null }) {
   );
 }
 
-// Fetch a page's data while the pointer rests on its row, so the click lands on data
-// that is already here; plain viewport prefetch only gets loading.tsx. The app-router
-// Link that next/link resolves to reads this prop, but the published types describe the
-// pages-router Link and leave it out, hence the spread.
 const PREFETCH_ON_HOVER = { unstable_dynamicOnHover: true } as Record<string, unknown>;
 
-// With a mouse, the row's buttons lie over the end of the title only while the row is
-// hovered or one of them has focus, so at rest the title has the whole row. They sit on
-// the hover fill. Touch screens get one "⋯" button instead (RowMenu).
-// A named group: the shadcn <Sidebar> is itself a plain `group`.
 const ACTIONS =
   "pointer-events-none absolute inset-y-0 right-1 flex items-center gap-0.5 rounded-r-md bg-sidebar-accent pl-1 opacity-0 transition-opacity focus-within:pointer-events-auto focus-within:opacity-100 group-hover/row:pointer-events-auto group-hover/row:opacity-100 [@media(hover:none)]:hidden";
 
 const MENU_ITEM =
   "flex h-10 w-full items-center gap-2 rounded-sm px-2 text-left text-sm outline-none hover:bg-accent focus-visible:bg-accent [&_svg]:size-4 [&_svg]:text-muted-foreground";
 
-/**
- * A page's actions on a touch screen: one finger-sized "⋯" in place of a trash and a +
- * side by side, which took a third of the row and sat a slip apart.
- */
 function RowMenu({
   title,
   tabIndex,
@@ -626,12 +571,10 @@ function RowMenu({
   tabIndex: number;
   onAdd: () => Promise<unknown>;
   onTrash: () => void;
-  /** The moves this page can make where it is now. */
   moves: Record<MoveKey, boolean>;
   onMove: (key: MoveKey) => void;
 }) {
   const [open, setOpen] = useState(false);
-  // Dragging needs a mouse, so on a touch screen these are how a page changes place.
   const moveItems: [MoveKey, React.ReactNode, string][] = [
     ["ArrowUp", <ArrowUp key="up" />, "Move up"],
     ["ArrowDown", <ArrowDown key="down" />, "Move down"],
@@ -692,15 +635,9 @@ function RowMenu({
   );
 }
 
-/** Matches the `.sidebar-sub-pages` transitions in globals.css, with a frame to spare. */
 const SUB_PAGES_OPEN_MS = 260;
 const SUB_PAGES_CLOSE_MS = 200;
 
-/**
- * A page's sub-pages, which grow out of the row when it opens and fold back into it when
- * it closes, so it's clear where they went. They stay mounted until the fold finishes.
- * Pages already open when the tree first shows don't animate.
- */
 function SubPages({ open, children }: { open: boolean; children: React.ReactNode }) {
   const [shown, setShown] = useState(open);
   const [moving, setMoving] = useState(false);
@@ -729,7 +666,6 @@ function SubPages({ open, children }: { open: boolean; children: React.ReactNode
       className="sidebar-sub-pages"
       data-state={open ? "open" : "closed"}
       data-moving={moving || undefined}
-      // On their way out, the rows are out of reach of Tab and the arrow keys.
       inert={open ? undefined : true}
     >
       <div>{children}</div>
@@ -757,7 +693,6 @@ function TreeItem({ node, depth }: { node: NoteNode; depth: number }) {
     ArrowRight: at > 0,
     ArrowLeft: node.parentId !== null,
   };
-  // Out of the tab order unless this is the tree's one stop.
   const tab = node.id === tabId ? 0 : -1;
 
   return (
@@ -805,7 +740,6 @@ function TreeItem({ node, depth }: { node: NoteNode; depth: number }) {
             size="icon"
             aria-label={open ? `Collapse ${title}` : `Expand ${title}`}
             aria-expanded={open}
-            // From the keyboard, Right and Left open and close the page.
             tabIndex={-1}
             onClick={() => toggleExpanded(node.id)}
             className={ROW_ICON}
@@ -820,7 +754,6 @@ function TreeItem({ node, depth }: { node: NoteNode; depth: number }) {
           {...PREFETCH_ON_HOVER}
           draggable={false}
           aria-current={active ? "page" : undefined}
-          // Read as "Weekend trip, link, collapsed", so sub-pages aren't a surprise.
           aria-expanded={hasKids ? open : undefined}
           tabIndex={tab}
           data-tree-id={node.id}

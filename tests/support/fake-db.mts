@@ -1,17 +1,5 @@
-/**
- * An in-memory stand-in for the Neon `sql` tagged template, so the MCP route and the
- * save logic in src/lib/db.ts can run in a test with no database at all.
- *
- * It is deliberately not a SQL engine. It recognises the exact statements db.ts and
- * oauth.ts send (matched on their text, with the `${}` slots as $1, $2, ...) and does what
- * each one does to a few arrays. A statement it doesn't know throws, so changing a query
- * in db.ts breaks these tests until the fake is updated alongside it. That keeps the fake
- * honest about what it covers, and also means these tests prove the JavaScript around the
- * queries (the route, the tools, the conflict handling), not that the SQL itself is right.
- */
 import { mock } from "bun:test";
 
-/** A database address that can't resolve. If the mock ever failed to apply, nothing real is reached. */
 const FAKE_URL = "postgres://test:test@db.invalid/test";
 
 export interface FakeRow {
@@ -34,7 +22,6 @@ export interface FakeImage {
   mime: string;
   data: string;
   byte_size: number;
-  /** Set by a test to stand in for "added more than a day ago". */
   old: boolean;
 }
 
@@ -42,27 +29,17 @@ export interface FakeUpload {
   page_id: string;
   alt: string;
   mcp_client: string | null;
-  /** Set by a test to stand in for "past its expiry". */
   expired: boolean;
 }
 
 export interface FakeDb {
   pages: FakeRow[];
   images: FakeImage[];
-  /** Upload links (start_image_upload), by token hash. */
   uploads: Map<string, FakeUpload>;
-  /** Access tokens the fake knows, by token hash. */
   accessTokens: Map<string, { resource: string | null; clientName: string | null }>;
-  /** Every statement received, normalised, in order. */
   queries: string[];
-  /** Cache tags db.ts asked Next to drop. */
   revalidated: string[];
-  /**
-   * Runs just before each statement is handled, to make something else happen first: an
-   * owner's save landing between a read and the write that follows it. Cleared by reset().
-   */
   beforeStatement: ((statement: string) => void | Promise<void>) | null;
-  /** A page as stored, for assertions that must not go through the code under test. */
   page(id: string): FakeRow | undefined;
   reset(): void;
 }
@@ -71,17 +48,14 @@ type Params = unknown[];
 
 let installed: FakeDb | null = null;
 
-/** Test files share one fake: a second mock.module would replace the first file's. */
 export function installFakeDb(): FakeDb {
   return (installed ??= createFakeDb());
 }
 
 function createFakeDb(): FakeDb {
-  // Never reach a database named in the environment: Bun loads .env.local on its own.
   process.env.DATABASE_URL = FAKE_URL;
   delete process.env.POSTGRES_URL;
 
-  // The clock moves one second per write, so two saves never share a version.
   let tick = 0;
   const now = () => new Date(Date.UTC(2026, 0, 1, 0, 0, ++tick));
 
@@ -119,7 +93,6 @@ function createFakeDb(): FakeDb {
     icon: row.icon,
     position: row.position,
   });
-  /** Ids of a page and everything under it, live or not as `include` decides. */
   const subtree = (rootId: string, include: (row: FakeRow) => boolean) => {
     const ids = new Set<string>();
     const walk = (id: string) => {
@@ -131,7 +104,6 @@ function createFakeDb(): FakeDb {
   };
 
   const statements: [RegExp, (p: Params) => unknown[]][] = [
-    // loadTree
     [
       /^select id, parent_id, title, icon, position from notes_pages where deleted_at is null order by position, created_at$/,
       () =>
@@ -140,7 +112,6 @@ function createFakeDb(): FakeDb {
           .sort((a, b) => a.position - b.position || a.created_at.getTime() - b.created_at.getTime())
           .map(node),
     ],
-    // loadPage
     [
       /^select id, parent_id, title, icon, position, content, updated_at, mcp_editor, mcp_edited_at, mcp_base from notes_pages where id = \$1 and deleted_at is null$/,
       ([id]) => {
@@ -159,7 +130,6 @@ function createFakeDb(): FakeDb {
           : [];
       },
     ],
-    // createPage: the same parent id fills four slots
     [
       /^insert into notes_pages \(parent_id, position\) select/,
       ([parentId]) => {
@@ -184,7 +154,6 @@ function createFakeDb(): FakeDb {
         return [node(row)];
       },
     ],
-    // updatePage with nothing to change, and the existence check after a failed update
     [
       /^select updated_at from notes_pages where id = \$1 and deleted_at is null$/,
       ([id]) => {
@@ -193,15 +162,12 @@ function createFakeDb(): FakeDb {
       },
     ],
     [/^select 1 from notes_pages where id = \$1 and deleted_at is null$/, ([id]) => (liveById(id) ? [{ "?column?": 1 }] : [])],
-    // updatePage: [hasTitle, title, hasIcon, icon, hasContent, content json, mcp client, isMcp, isMcp, id, expected, expected]
     [
       /^update notes_pages set title = case when \$1::boolean .* returning updated_at$/,
       ([hasTitle, title, hasIcon, icon, hasContent, contentJson, client, isMcp, , id, expected]) => {
         const row = liveById(id);
         if (!row) return [];
-        // The real statement compares at millisecond precision, as ISO strings carry.
         if (expected !== null && row.updated_at.getTime() !== new Date(expected as string).getTime()) return [];
-        // Kept from the row as it was, before this edit; the owner's save clears it.
         row.mcp_base = isMcp ? (row.mcp_base ?? { title: row.title, icon: row.icon, content: row.content }) : null;
         if (hasTitle) row.title = title as string;
         if (hasIcon) row.icon = icon as string | null;
@@ -212,7 +178,6 @@ function createFakeDb(): FakeDb {
         return [{ updated_at: row.updated_at }];
       },
     ],
-    // markReviewed
     [
       /^update notes_pages set mcp_base = null where id = \$1 and mcp_base is not null$/,
       ([id]) => {
@@ -221,7 +186,6 @@ function createFakeDb(): FakeDb {
         return [];
       },
     ],
-    // movePage: cycle and target checks
     [
       /^with recursive descendants as/,
       ([id, parentId]) => {
@@ -230,7 +194,6 @@ function createFakeDb(): FakeDb {
         return [{ cycle: below.has(parentId as string), live: Boolean(liveById(parentId)) }];
       },
     ],
-    // movePage: [parentId, position, parentId, id, id]
     [
       /^update notes_pages set parent_id = \$1::uuid, position = coalesce\(/,
       ([parentId, position, , , id]) => {
@@ -243,7 +206,6 @@ function createFakeDb(): FakeDb {
         return [{ id: row.id }];
       },
     ],
-    // trashPage
     [
       /^with recursive subtree as \( select id from notes_pages where id = \$1 and deleted_at is null .* update notes_pages set deleted_at = now\(\)/,
       ([id]) => {
@@ -253,7 +215,6 @@ function createFakeDb(): FakeDb {
         return db.pages.filter((row) => ids.has(row.id)).map((row) => ((row.deleted_at = stamp), { id: row.id }));
       },
     ],
-    // saveImage
     [
       /^insert into notes_images \(mime, data, byte_size\) values \(\$1, \$2, \$3\) returning id$/,
       ([mime, data, size]) => {
@@ -262,12 +223,10 @@ function createFakeDb(): FakeDb {
         return [{ id: row.id }];
       },
     ],
-    // loadImage
     [
       /^select mime, data from notes_images where id = \$1$/,
       ([id]) => db.images.filter((row) => row.id === id).map(({ mime, data }) => ({ mime, data })),
     ],
-    // purgeOrphanImages: a day old and named in no page's content (trashed pages included)
     [
       /^delete from notes_images i where i\.created_at < now\(\) - interval '1 day' and not exists/,
       () => {
@@ -279,7 +238,6 @@ function createFakeDb(): FakeDb {
         return [];
       },
     ],
-    // saveImageUpload: clear expired links, then keep the new one
     [
       /^delete from notes_image_uploads where expires_at < now\(\)$/,
       () => {
@@ -295,7 +253,6 @@ function createFakeDb(): FakeDb {
         return [];
       },
     ],
-    // claimImageUpload: deletes the link it uses, and only if it hasn't expired
     [
       /^delete from notes_image_uploads where token_hash = \$1 and expires_at > now\(\) returning page_id, alt, mcp_client$/,
       ([hash]) => {
@@ -305,9 +262,7 @@ function createFakeDb(): FakeDb {
         return [{ page_id: upload.page_id, alt: upload.alt, mcp_client: upload.mcp_client }];
       },
     ],
-    // purgeOldTrash: nothing in the fake is old enough
     [/^delete from notes_pages where deleted_at < now\(\) - make_interval\(days => \$1\)$/, () => []],
-    // oauth.verifyAccessToken: the token hash is the only parameter
     [
       /^select t\.resource, c\.client_name from oauth_tokens t/,
       ([hash]) => {
@@ -322,7 +277,6 @@ function createFakeDb(): FakeDb {
     db.queries.push(text);
     const hook = db.beforeStatement;
     if (hook) {
-      // Off while it runs, so a write the hook makes isn't hooked in turn.
       db.beforeStatement = null;
       try {
         await hook(text);
@@ -342,8 +296,6 @@ function createFakeDb(): FakeDb {
     },
   }));
 
-  // Next's data cache needs a running server. Here it is a pass-through, and the tags that
-  // would have been dropped are recorded instead.
   mock.module("next/cache", () => ({
     unstable_cache: <T extends (...args: never[]) => unknown>(fn: T) => fn,
     revalidateTag: (tag: string) => {

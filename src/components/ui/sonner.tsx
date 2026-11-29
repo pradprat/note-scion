@@ -1,6 +1,5 @@
 "use client"
 
-// The pre-rename lucide names: this repo is on lucide-react 0.302.
 import {
   AlertTriangle,
   CheckCircle2,
@@ -15,7 +14,6 @@ type ToasterProps = React.ComponentProps<typeof Sonner>
 const Toaster = ({ ...props }: ToasterProps) => {
   return (
     <Sonner
-      // No theme provider in this app: follow the system, like the app palette.
       theme="system"
       className="toaster group"
       icons={{

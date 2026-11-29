@@ -1,10 +1,6 @@
 import { createHash, randomBytes, randomUUID, timingSafeEqual } from "node:crypto";
 import { sql } from "./db";
 
-// OAuth 2.1 authorization server for the notes MCP endpoint (the MCP auth spec):
-// dynamic client registration, authorization code + PKCE (S256 only), rotating
-// refresh tokens and RFC 8707 resource binding. Only hashes are stored.
-
 export const SCOPE = "notes";
 export const MCP_PATH = "/api/mcp";
 export const AUTHORIZE_PATH = "/oauth/authorize";
@@ -13,14 +9,10 @@ const CODE_TTL = 5 * 60;
 const ACCESS_TTL = 60 * 60;
 const REFRESH_TTL = 30 * 24 * 60 * 60;
 
-// The shapes of what this server hands out: randomToken(32) for codes and tokens, and
-// "mcp_" + randomToken(18) for client ids. Anything else is rejected before it costs a
-// database query, so junk requests don't keep the database awake.
 const TOKEN_SHAPE = /^[A-Za-z0-9_-]{43}$/;
 const CLIENT_ID_SHAPE = /^mcp_[A-Za-z0-9_-]{24}$/;
 const isToken = (value: unknown): value is string => typeof value === "string" && TOKEN_SHAPE.test(value);
 
-/** New client registrations allowed per hour, across everyone. Real apps register once. */
 const REGISTRATIONS_PER_HOUR = 20;
 
 export type AuthMethod = "none" | "client_secret_post" | "client_secret_basic";
@@ -44,8 +36,6 @@ export class OAuthError extends Error {
   }
 }
 
-// ---------------------------------------------------------------- primitives
-
 export const randomToken = (bytes = 32) => randomBytes(bytes).toString("base64url");
 export const hashToken = (value: string) => createHash("sha256").update(value).digest("hex");
 
@@ -55,7 +45,6 @@ export function safeEqual(a: string, b: string): boolean {
   return timingSafeEqual(ha, hb);
 }
 
-/** The site origin as the request saw it. */
 export function issuerFor(request: Request): string {
   return new URL(request.url).origin;
 }
@@ -99,7 +88,6 @@ export function oauthErrorResponse(error: OAuthError) {
 
 export const preflight = () => new Response(null, { status: 204, headers: CORS_HEADERS });
 
-/** RFC 8414 authorization server metadata. */
 export function serverMetadata(issuer: string) {
   return {
     issuer,
@@ -118,7 +106,6 @@ export function serverMetadata(issuer: string) {
   };
 }
 
-/** RFC 9728 protected resource metadata for the MCP endpoint. */
 export function resourceMetadata(issuer: string) {
   return {
     resource: `${issuer}${MCP_PATH}`,
@@ -129,12 +116,9 @@ export function resourceMetadata(issuer: string) {
   };
 }
 
-// ------------------------------------------------------------ redirect URIs
-
 const LOOPBACK = new Set(["localhost", "127.0.0.1", "[::1]"]);
 const BLOCKED_SCHEMES = new Set(["javascript:", "data:", "file:", "vbscript:", "about:", "blob:"]);
 
-/** https anywhere, http only on loopback, or a native app's private-use scheme. */
 export function isAllowedRedirectUri(uri: string): boolean {
   let url: URL;
   try {
@@ -148,7 +132,6 @@ export function isAllowedRedirectUri(uri: string): boolean {
   return true;
 }
 
-/** Exact match, except loopback redirects may use any port (RFC 8252 §7.3). */
 export function redirectMatches(registered: string[], uri: string): boolean {
   if (registered.includes(uri)) return true;
   let candidate: URL;
@@ -173,8 +156,6 @@ export function redirectMatches(registered: string[], uri: string): boolean {
   });
 }
 
-// ------------------------------------------------------------------- clients
-
 function toClient(row: Record<string, unknown>): OAuthClient {
   return {
     clientId: row.client_id as string,
@@ -196,8 +177,6 @@ export async function registerClient(input: {
   clientName: string | null;
   authMethod: AuthMethod;
 }): Promise<{ clientId: string; clientSecret: string | null }> {
-  // Anyone can register, so registrations must not grow the database without bound:
-  // ones never approved are cleared after a day, and new ones are capped per hour.
   await sql()`
     delete from oauth_clients c
     where c.authorized_at is null and c.created_at < now() - interval '1 day'
@@ -217,10 +196,6 @@ export async function registerClient(input: {
   return { clientId, clientSecret };
 }
 
-/**
- * Identifies the client at the token and revocation endpoints: public clients by
- * client_id alone, confidential ones by secret (HTTP Basic or form body).
- */
 export async function authenticateClient(request: Request, form: URLSearchParams) {
   let clientId = form.get("client_id");
   let secret = form.get("client_secret");
@@ -257,8 +232,6 @@ export async function authenticateClient(request: Request, form: URLSearchParams
   return client;
 }
 
-// ------------------------------------------------------- authorization request
-
 export interface AuthRequest {
   clientId: string;
   redirectUri: string;
@@ -270,9 +243,7 @@ export interface AuthRequest {
 
 export type AuthValidation =
   | { ok: true; client: OAuthClient; req: AuthRequest }
-  /** Can't trust redirect_uri: show the error on our own page. */
   | { ok: false; redirect: null; message: string }
-  /** Safe to report back to the client's redirect_uri. */
   | { ok: false; redirect: string; message: string };
 
 export function errorRedirect(
@@ -343,8 +314,6 @@ export async function validateAuthRequest(
   };
 }
 
-// --------------------------------------------------------------------- codes
-
 export async function issueCode(req: AuthRequest): Promise<string> {
   const code = randomToken(32);
   await sql()`delete from oauth_codes where expires_at < now()`;
@@ -363,8 +332,6 @@ function pkceMatches(verifier: string, challenge: string): boolean {
   const computed = createHash("sha256").update(verifier).digest("base64url");
   return safeEqual(computed, challenge);
 }
-
-// -------------------------------------------------------------------- tokens
 
 export interface TokenResponse {
   access_token: string;
@@ -403,7 +370,6 @@ export async function exchangeCode(
   if (!code || !verifier) throw new OAuthError("invalid_request", "code and code_verifier are required");
   if (!isToken(code)) throw new OAuthError("invalid_grant", "Invalid or expired code");
 
-  // Single use: the row is gone whether or not the rest succeeds.
   const rows = await sql()`
     delete from oauth_codes where code_hash = ${hashToken(code)}
     returning client_id, redirect_uri, code_challenge, scope, resource, expires_at > now() as live`;
@@ -437,7 +403,6 @@ export async function refreshTokens(client: OAuthClient, form: URLSearchParams):
   const row = rows[0];
   if (!row || row.client_id !== client.clientId) throw new OAuthError("invalid_grant", "Invalid refresh token");
   if (row.revoked) {
-    // A rotated-out refresh token came back: assume it leaked and end the whole grant.
     await sql()`update oauth_tokens set revoked = true where family_id = ${row.family_id}`;
     throw new OAuthError("invalid_grant", "Refresh token was already used");
   }
@@ -447,7 +412,6 @@ export async function refreshTokens(client: OAuthClient, form: URLSearchParams):
   return issueTokens(client.clientId, row.scope as string, (row.resource as string | null) ?? null, row.family_id as string);
 }
 
-/** RFC 7009: revoking a refresh token ends its whole grant. Unknown tokens are not an error. */
 export async function revokeToken(client: OAuthClient, token: string): Promise<void> {
   if (!isToken(token)) return;
   const rows = await sql()`
@@ -462,19 +426,14 @@ export async function revokeToken(client: OAuthClient, token: string): Promise<v
   }
 }
 
-// --------------------------------------------------------------- connections
-
 export interface Connection {
   clientId: string;
   name: string | null;
   redirectUris: string[];
-  /** When the app first registered itself. */
   addedAt: string;
-  /** Latest token issued to it: an approval or an hourly refresh. */
   lastActiveAt: string;
 }
 
-/** Apps that can still reach the notes: they hold a live, unrevoked refresh token. */
 export async function listConnections(): Promise<Connection[]> {
   const rows = await sql()`
     select c.client_id, c.client_name, c.redirect_uris, c.created_at,
@@ -494,19 +453,10 @@ export async function listConnections(): Promise<Connection[]> {
   }));
 }
 
-/**
- * Ends every grant an app holds. Its access tokens stop working at once; to come back it
- * has to ask for consent again.
- */
 export async function disconnectClient(clientId: string): Promise<void> {
   await sql()`update oauth_tokens set revoked = true where client_id = ${clientId} and not revoked`;
 }
 
-/**
- * The client a bearer token belongs to, when it is a live access token meant for this
- * MCP endpoint; null otherwise. `clientName` is what the app registered as, tidied for
- * showing to the owner, or null if it gave none.
- */
 export async function verifyAccessToken(
   token: string,
   resource: string
@@ -523,10 +473,8 @@ export async function verifyAccessToken(
   return { clientName: displayName(row.client_name) };
 }
 
-/** A registered client name fit to show: one line, no control characters, 64 at most. */
 function displayName(raw: unknown): string | null {
   if (typeof raw !== "string") return null;
-  // Control characters, and the invisible ones that reorder or hide text, become spaces.
   const clean = Array.from(raw, (ch) => (invisible(ch.codePointAt(0) ?? 0) ? " " : ch))
     .join("")
     .replace(/\s+/g, " ")

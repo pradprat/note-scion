@@ -7,11 +7,6 @@ import { PopoverContent } from "@/components/ui/popover";
 import { searchEmoji } from "@/lib/emoji";
 import { cn } from "@/lib/utils";
 
-/**
- * The button an arrow key moves to from `from`: the next or previous one for left and
- * right, and for up and down the nearest one in the row above or below, by where they
- * sit, since the groups' rows don't line up in a single list.
- */
 function neighbour(buttons: HTMLButtonElement[], from: HTMLButtonElement, key: string): HTMLButtonElement | null {
   const at = buttons.indexOf(from);
   if (key === "ArrowRight") return buttons[at + 1] ?? null;
@@ -30,7 +25,6 @@ function neighbour(buttons: HTMLButtonElement[], from: HTMLButtonElement, key: s
     .button;
 }
 
-/** The body of the icon popover: search field and emoji grid. Loaded when the popover first opens. */
 export default function IconPickerPanel({
   open,
   current,
@@ -47,13 +41,11 @@ export default function IconPickerPanel({
   const searchRef = useRef<HTMLInputElement>(null);
   const groups = useMemo(() => searchEmoji(query), [query]);
 
-  // Each opening starts on the whole set, however it last closed (a pick closes it from outside).
   useEffect(() => {
     if (!open) setQuery("");
   }, [open]);
 
   const buttons = () => Array.from(gridRef.current?.querySelectorAll<HTMLButtonElement>("button") ?? []);
-  /** The current icon's button when it's shown, or the first one. */
   const startButton = () => {
     const all = buttons();
     return all.find((button) => button.dataset.emoji === current) ?? all[0];
@@ -66,11 +58,9 @@ export default function IconPickerPanel({
       if (!all.includes(from)) return;
       event.preventDefault();
       const next = neighbour(all, from, event.key);
-      // Up from the top row goes back to the search field.
       if (next) next.focus();
       else if (event.key === "ArrowUp") searchRef.current?.focus();
     } else if (event.key.length === 1 && !event.ctrlKey && !event.metaKey && !event.altKey && event.key !== " ") {
-      // Typing over the grid searches: the letter lands in the field once it has focus.
       searchRef.current?.focus();
     }
   };
@@ -95,10 +85,7 @@ export default function IconPickerPanel({
           event.preventDefault();
           const start = startButton();
           const grid = gridRef.current;
-          // Scrolled by hand: scrollIntoView would scroll the page behind the popover too.
           if (grid && start) grid.scrollTop = start.offsetTop - grid.clientHeight / 2 + start.offsetHeight / 2;
-          // Search takes the keys with a keyboard; on a touchscreen focusing it would open
-          // the on-screen keyboard over the grid, so the current icon takes focus instead.
           if (window.matchMedia("(pointer: coarse)").matches) start?.focus({ preventScroll: true });
           else searchRef.current?.focus();
         }}
@@ -120,8 +107,6 @@ export default function IconPickerPanel({
           aria-label="Search emoji"
           className="mb-2 h-8 text-sm [@media(pointer:coarse)]:text-base"
         />
-        {/* The opaque background lets Chrome scroll the grid on the compositor; over a
-            transparent one at 1x it repaints all ~350 colour emoji on every wheel tick. */}
         <div
           ref={gridRef}
           onKeyDown={onGridKey}

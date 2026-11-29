@@ -8,10 +8,6 @@ import { Cell, TextCell } from "./cells";
 import { PROPERTY_ICONS } from "./property-menu";
 import type { Apply } from "./table-view";
 
-/**
- * One row opened: its title large, then every other property with the same editors the
- * table uses. A dialog rather than a side panel, so it holds up on a phone as it is.
- */
 export function RowDialog({
   db,
   rowId,
@@ -24,7 +20,6 @@ export function RowDialog({
   onClose: () => void;
 }) {
   const row = rowId ? db.rows.find((r) => r.id === rowId) : undefined;
-  // The row can go while it is open (an undo, an edit from Claude).
   useEffect(() => {
     if (rowId && !row) onClose();
   }, [rowId, row, onClose]);
@@ -35,15 +30,10 @@ export function RowDialog({
       <DialogContent
         className="max-h-[85vh] max-w-lg overflow-y-auto"
         onCloseAutoFocus={(event) => event.preventDefault()}
-        // Escape closes the dialog before the field under the cursor hears it, and a field
-        // that is removed gives no blur, so a number typed but not yet kept would be lost.
-        // Leaving the field first lets it keep (or put back) its number as it does on Tab.
         onEscapeKeyDown={() => {
           const field = document.activeElement;
           if (field instanceof HTMLInputElement || field instanceof HTMLTextAreaElement) field.blur();
         }}
-        // The date calendar is drawn by the editor's own picker, outside this dialog's React
-        // tree, so a click in it would read as a click outside and close the dialog.
         onInteractOutside={(event) => {
           if ((event.target as HTMLElement | null)?.closest("[data-radix-popper-content-wrapper]")) event.preventDefault();
         }}

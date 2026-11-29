@@ -1,24 +1,12 @@
-/**
- * Smoke test for the MCP endpoint and the save and conflict logic, with no database:
- * src/lib/db.ts runs against the in-memory fake in tests/support/fake-db.mts.
- *
- *   bun test
- *
- * It calls the route handler directly, the way Next would, over MCP's JSON-RPC. It proves
- * the JavaScript (authorization, the ten tools, optimistic versioning, the Markdown
- * conversion). It does not prove the SQL; see the note in fake-db.mts.
- */
 import { randomBytes } from "node:crypto";
 import { beforeAll, beforeEach, describe, expect, test } from "bun:test";
 import { installFakeDb } from "./support/fake-db.mts";
 
 const db = installFakeDb();
 
-// A throwaway token for this run only. It opens nothing real.
 const STATIC_TOKEN = randomBytes(32).toString("base64url");
 process.env.NOTES_MCP_TOKEN = STATIC_TOKEN;
 
-// Imported after the mocks are in place, because db.ts reads its driver at import time.
 const { POST, GET } = await import("@/app/api/mcp/route");
 const { hashToken, randomToken } = await import("@/lib/oauth");
 const { loadPage, updatePage } = await import("@/lib/db");
@@ -45,14 +33,11 @@ async function call(name: string, args: Record<string, unknown> = {}, token: str
   const response = await send({ jsonrpc: "2.0", id: nextId++, method: "tools/call", params: { name, arguments: args } }, token);
   expect(response.status).toBe(200);
   const reply = (await response.json()) as { result?: { content: { text: string }[]; isError?: boolean }; error?: { message: string } };
-  // A schema problem comes back as a JSON-RPC error or an isError result, depending on the SDK.
   if (reply.error) return { text: reply.error.message, isError: true };
   return { text: reply.result!.content.map((part) => part.text).join("\n"), isError: Boolean(reply.result!.isError) };
 }
 
-/** The id in "(id: <uuid>)" or "id: <uuid>" from a tool's reply. */
 const idIn = (text: string) => /([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})/.exec(text)![1];
-/** A page's Markdown body, without the header read_page puts above it. */
 const bodyOf = (readPage: string) => readPage.slice(readPage.indexOf("\n---\n\n") + 6);
 
 beforeEach(() => db.reset());
@@ -69,7 +54,6 @@ describe("authorization", () => {
   });
 
   test("a token that is not the static one nor a real access token is refused", async () => {
-    // Shaped like one of ours (43 URL-safe characters), so it costs one lookup, which finds nothing.
     const response = await send({ jsonrpc: "2.0", id: 1, method: "tools/list" }, randomToken());
     expect(response.status).toBe(401);
     expect(db.queries).toHaveLength(1);
@@ -81,7 +65,6 @@ describe("authorization", () => {
       const response = await send({ jsonrpc: "2.0", id: 1, method: "tools/list" }, junk);
       expect(response.status).toBe(401);
     }
-    // STATIC_TOKEN.slice(1) and `${STATIC_TOKEN}x` are 42 and 44 characters: wrong shape.
     expect(db.queries).toEqual([]);
   });
 
@@ -185,21 +168,18 @@ describe("tools", () => {
     const read = (await call("read_page", { id })).text;
     expect(read).toContain("Title: Notes 2");
     expect(bodyOf(read)).toBe("new line");
-    // The static token has no client name, but the page is still marked as an MCP edit.
     expect(db.page(id)?.mcp_editor).toBeNull();
     expect(db.page(id)?.mcp_edited_at).not.toBeNull();
   });
 
   test("MCP edits keep the page as the owner left it, until the owner saves again", async () => {
     const id = idIn((await call("create_page", { title: "Plan", markdown: "start" })).text);
-    // The owner writes the page; that's what Claude's changes are measured against.
     const owned = { type: "doc", content: [{ type: "paragraph", content: [{ type: "text", text: "mine" }] }] };
     await updatePage(id, { content: owned }, "owner");
     expect((await loadPage(id))?.mcpEdit).toBeNull();
 
     await call("update_page", { id, markdown: "first change", title: "Plan 2" });
     await call("update_page", { id, markdown: "second change" });
-    // Both edits measure from the owner's copy, not from the first edit.
     expect((await loadPage(id))?.mcpEdit?.base).toEqual({ title: "Plan", icon: null, content: owned });
 
     await updatePage(id, { title: "Plan 3" }, "owner");
@@ -256,7 +236,6 @@ describe("tools", () => {
     expect(below.isError).toBe(true);
     expect(below.text).toContain("own sub-page");
     expect((await call("move_page", { id: a, parentId: crypto.randomUUID() })).isError).toBe(true);
-    // Nothing moved.
     expect(db.page(a)?.parent_id).toBeNull();
     expect(db.page(b)?.parent_id).toBe(a);
   });
@@ -272,11 +251,9 @@ describe("tools", () => {
     expect((await call("list_pages")).text).toBe(`- Keep (id: ${keep})`);
     expect((await call("read_page", { id: a })).isError).toBe(true);
     expect((await call("read_page", { id: b })).isError).toBe(true);
-    // Trashed, not deleted: both rows are still stored, marked together.
     expect(db.page(a)?.deleted_at).not.toBeNull();
     expect(db.page(b)?.deleted_at).toEqual(db.page(a)?.deleted_at ?? null);
     expect(db.page(keep)?.deleted_at).toBeNull();
-    // And a second delete finds nothing.
     expect((await call("delete_page", { id: a })).isError).toBe(true);
   });
 
@@ -305,8 +282,6 @@ describe("tools", () => {
   });
 
   test("Markdown for the existing block types reads back as it was written", async () => {
-    // A small canonical sample through the route. The fuller round-trip fixture lives in
-    // scripts/check-markdown.mts (feat/toggles), which this doesn't duplicate.
     const sample = [
       "# Heading one",
       "",
@@ -329,7 +304,6 @@ describe("tools", () => {
       "",
       "---",
       "",
-      // The serializer's own form for a table: padded cells, and two blank lines before it.
       "",
       "| A   | B   |",
       "| --- | --- |",
@@ -340,8 +314,6 @@ describe("tools", () => {
   });
 
   test("a database block survives an append and a read_page then replace round trip", async () => {
-    // Written loosely, the way Claude would; what read_page hands back is the canonical form,
-    // so the checks compare against that rather than against this text.
     const written = [
       "Before",
       "",
@@ -359,18 +331,15 @@ describe("tools", () => {
       "```",
     ].join("\n");
     const id = idIn((await call("create_page", { title: "With a database", markdown: written })).text);
-    // It is stored as a database node, not as an ordinary code block.
     expect(JSON.stringify(db.page(id)?.content)).toContain('"type":"database"');
     const first = bodyOf((await call("read_page", { id })).text);
     expect(first).toContain("```note-database");
     expect(first).toContain("Write the spec");
 
-    // Append adds after the database and leaves it exactly as it was.
     await call("update_page", { id, markdown: "After", mode: "append" });
     const appended = bodyOf((await call("read_page", { id })).text);
     expect(appended).toBe(`${first}\n\nAfter`);
 
-    // read_page then update_page (replace) with the text as read gives back the same database.
     await call("update_page", { id, markdown: appended });
     expect(bodyOf((await call("read_page", { id })).text)).toBe(appended);
     expect(JSON.stringify(db.page(id)?.content)).toContain('"type":"database"');
@@ -394,7 +363,6 @@ describe("saving and conflicts (updatePage)", () => {
 
   test("a save on a version someone else has since replaced reports a conflict and changes nothing", async () => {
     const { id, version } = await pageWithBody("original");
-    // Claude edits the page while the owner has it open.
     await call("update_page", { id, markdown: "Claude's edit", title: "Claude's title" });
 
     const result = await updatePage(id, { title: "Owner's title", content: { type: "doc", content: [{ type: "paragraph" }] } }, "owner", version);
@@ -403,7 +371,6 @@ describe("saving and conflicts (updatePage)", () => {
     const stored = await loadPage(id);
     expect(stored?.title).toBe("Claude's title");
     expect(bodyOf((await call("read_page", { id })).text)).toBe("Claude's edit");
-    // The MCP edit is still shown as the last one: the refused save didn't clear it.
     expect(stored?.mcpEdit).not.toBeNull();
   });
 
@@ -430,7 +397,7 @@ describe("saving and conflicts (updatePage)", () => {
 
   test("the owner saving clears the 'edited by Claude' mark; an MCP write sets it", async () => {
     const { id } = await pageWithBody();
-    expect((await loadPage(id))?.mcpEdit).not.toBeNull(); // create_page wrote the body over MCP
+    expect((await loadPage(id))?.mcpEdit).not.toBeNull();
     await updatePage(id, { title: "Owner" }, "owner");
     expect((await loadPage(id))?.mcpEdit).toBeNull();
     await updatePage(id, { title: "Claude" }, { mcpClient: "Claude Code" });
@@ -442,7 +409,6 @@ describe("saving and conflicts (updatePage)", () => {
     expect(await updatePage(crypto.randomUUID(), { title: "x" }, "owner", version)).toEqual({ status: "missing" });
     await call("delete_page", { id });
     expect(await updatePage(id, { title: "x" }, "owner", version)).toEqual({ status: "missing" });
-    // An empty patch on a missing page too.
     expect(await updatePage(id, {}, "owner")).toEqual({ status: "missing" });
   });
 
@@ -459,10 +425,6 @@ describe("update_page append while the owner saves", () => {
   const paragraph = (text: string) => ({ type: "doc", content: [{ type: "paragraph", content: [{ type: "text", text }] }] });
   const count = (from: number, prefix: string) => db.queries.slice(from).filter((q) => q.startsWith(prefix)).length;
 
-  /**
-   * An owner's save, as made in the app, that lands just before each of the next `times`
-   * writes the tool makes: after the tool has read the page and before it writes it back.
-   */
   function ownerSavesBeforeWrite(id: string, times: number) {
     let saved = 0;
     db.beforeStatement = async (statement) => {
@@ -481,7 +443,6 @@ describe("update_page append while the owner saves", () => {
     ownerSavesBeforeWrite(id, 1);
     const reply = await call("update_page", { id, markdown: "claude line", mode: "append" });
     expect(reply.isError).toBe(false);
-    // The owner's edit replaced "base", and Claude's line went after it.
     expect(bodyOf((await call("read_page", { id })).text)).toBe("owner edit 1\n\nclaude line");
   });
 
@@ -494,7 +455,7 @@ describe("update_page append while the owner saves", () => {
     expect(count(from, LOAD)).toBe(2);
     const stored = await loadPage(id);
     expect(stored?.title).toBe("Retitled");
-    expect(bodyOf((await call("read_page", { id })).text).split("claude line")).toHaveLength(2); // once
+    expect(bodyOf((await call("read_page", { id })).text).split("claude line")).toHaveLength(2);
     expect(stored?.mcpEdit).not.toBeNull();
   });
 
@@ -508,7 +469,7 @@ describe("update_page append while the owner saves", () => {
     expect(reply.text).toContain("read_page");
     expect(count(from, LOAD)).toBe(3);
     const stored = await loadPage(id);
-    expect(stored?.title).toBe("Page"); // the title in the same call wasn't applied either
+    expect(stored?.title).toBe("Page");
     expect(bodyOf((await call("read_page", { id })).text)).toBe("owner edit 3");
   });
 

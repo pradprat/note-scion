@@ -12,9 +12,6 @@ import { openDatePicker } from "./open-date-picker";
 import { optionId, useOwnedListbox } from "./menu-a11y";
 import { floatMenu } from "./slash-command";
 
-/* ---------- The chip ---------- */
-
-/** Every date on screen, so "Today" turns into "Yesterday" at midnight without a reload. */
 const chips = new Set<() => void>();
 let midnightTimer: ReturnType<typeof setTimeout> | null = null;
 
@@ -33,17 +30,14 @@ function scheduleMidnight() {
   }, next.getTime() - now.getTime());
 }
 
-// A laptop that slept through midnight doesn't fire the timer on time.
 if (typeof document !== "undefined") {
   document.addEventListener("visibilitychange", () => {
     if (document.visibilityState === "visible") refreshChips();
   });
 }
 
-/** Each date on screen, to its "open the picker" action, so Enter can reach it too. */
 const openers = new WeakMap<Element, () => void>();
 
-/** The shared date node, drawn as "@Today" and kept current. Click it to change the day. */
 export const DateChip = DateMention.extend({
   addNodeView() {
     return ({ node, editor, getPos }) => {
@@ -52,7 +46,6 @@ export const DateChip = DateMention.extend({
       dom.className = "notes-date";
       dom.contentEditable = "false";
       const label = document.createElement("span");
-      // The "@" marks the chip for the eye only; read aloud it would be "Dentist at Tomorrow".
       const at = Object.assign(document.createElement("span"), { className: "notes-date-at", textContent: "@" });
       at.setAttribute("aria-hidden", "true");
       dom.append(at, label);
@@ -66,8 +59,6 @@ export const DateChip = DateMention.extend({
       chips.add(render);
       scheduleMidnight();
 
-      // A new day goes into the stored date (so Claude reads it too), and the cursor
-      // lands after it. Closing without a pick leaves the date selected, as it was.
       const open = () => {
         if (!editor.isEditable) return;
         openDatePicker({
@@ -107,7 +98,6 @@ export const DateChip = DateMention.extend({
           render();
           return true;
         },
-        // The picker handles its own clicks; the editor needn't see them as edits.
         stopEvent: (event) => event.type === "click",
         destroy: () => {
           chips.delete(render);
@@ -118,7 +108,6 @@ export const DateChip = DateMention.extend({
   },
 
   addKeyboardShortcuts() {
-    // A date selected from the keyboard (arrow onto it) opens with Enter, as a click would.
     const openSelected = () => {
       const { selection } = this.editor.state;
       if (!(selection instanceof NodeSelection) || selection.node.type.name !== this.name) return false;
@@ -132,8 +121,6 @@ export const DateChip = DateMention.extend({
   },
 });
 
-/* ---------- The "@" menu ---------- */
-
 type Props = SuggestionProps<DateSuggestion, DateSuggestion>;
 
 export const dateKey = new PluginKey<{ active?: boolean }>("dateMention");
@@ -142,7 +129,6 @@ export interface DateMenuHandle {
   onKeyDown: (event: KeyboardEvent) => boolean;
 }
 
-/** The list of dates; the editor's "@" and the page title's "@" both use it. */
 export const DateMenu = forwardRef<DateMenuHandle, Pick<Props, "items" | "command">>(function DateMenu(
   { items, command },
   ref
@@ -154,7 +140,6 @@ export const DateMenu = forwardRef<DateMenuHandle, Pick<Props, "items" | "comman
 
   useEffect(() => setSelected(0), [items]);
 
-  // The list scrolls when there is little room around the caret (a phone keyboard).
   useEffect(() => {
     listRef.current?.querySelector<HTMLElement>(`[data-index="${selected}"]`)?.scrollIntoView({ block: "nearest" });
   }, [selected]);
@@ -183,7 +168,6 @@ export const DateMenu = forwardRef<DateMenuHandle, Pick<Props, "items" | "comman
     [items, selected, command]
   );
 
-  // Nothing understood ("@ noon", an email being typed): stay out of the way.
   if (!items.length) return null;
 
   return (
@@ -222,7 +206,6 @@ export const DateMenu = forwardRef<DateMenuHandle, Pick<Props, "items" | "comman
   );
 });
 
-/** "@today", "@fri", "@next monday", "@nov 12" … insert a date, as in Notion. */
 export const DateCommand = Extension.create({
   name: "dateCommand",
 
@@ -232,7 +215,6 @@ export const DateCommand = Extension.create({
         editor: this.editor,
         pluginKey: dateKey,
         char: "@",
-        // "next friday" has a space in it. The menu hides once nothing matches.
         allowSpaces: true,
         allow: ({ state }) => !state.selection.$from.parent.type.spec.code,
         items: ({ query }) => suggestDates(query),

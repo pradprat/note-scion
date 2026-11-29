@@ -7,12 +7,10 @@ import type { NotePage } from "@/lib/types";
 
 type Sample = Omit<NotePage, "updatedAt" | "mcpEdit">;
 
-/** A day this many days from today, as a database's date cell stores it. */
 function isoDay(offset: number): string {
   return day(offset).slice(1);
 }
 
-/** The sample database, as the fenced block Claude would write for it (see src/lib/database.ts). */
 function sampleDatabase(): string {
   const database = normalizeDatabase({
     title: "Launch tasks",
@@ -43,20 +41,12 @@ function sampleDatabase(): string {
   return "```note-database\n" + databaseJson(database) + "\n```";
 }
 
-/** A date this many days from today, as the editor's date chip writes it. */
 function day(offset: number): string {
   const date = new Date();
   date.setDate(date.getDate() + offset);
   return `@${toISODate(date)}`;
 }
 
-/**
- * The workspace a first visit to the demo opens on. Written in Markdown, the same way
- * Claude writes pages over MCP; sub-page blocks are `[Title](/<id>)` lines.
- *
- * `touch` writes the instructions for a phone or tablet, which has no hover, drag
- * handles or Ctrl K: tap, the Search row and the + buttons instead.
- */
 export function samplePages(touch = false): { pages: Sample[]; claudePageId: string } {
   const id = {
     welcome: crypto.randomUUID(),

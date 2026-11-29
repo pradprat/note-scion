@@ -9,7 +9,6 @@ import {
 
 export const dynamic = "force-dynamic";
 
-// RFC 7009 token revocation.
 export async function POST(request: Request) {
   try {
     const form = new URLSearchParams(await request.text());

@@ -20,7 +20,6 @@ import { useNotes } from "./notes-provider";
 
 const SEARCH_DELAY = 180;
 
-/** Ctrl/⌘K: jump to any page by title, find text inside pages, or start a new one. */
 export default function QuickSwitcher({
   open,
   onOpenChange,
@@ -28,7 +27,6 @@ export default function QuickSwitcher({
   open: boolean;
   onOpenChange: (open: boolean) => void;
 }) {
-  // The highlighted row, held here so results that arrive late can take it (see below).
   const [selected, setSelected] = useState("");
   useEffect(() => {
     if (open) setSelected("");
@@ -40,10 +38,8 @@ export default function QuickSwitcher({
       onOpenChange={onOpenChange}
       title="Go to a page"
       description="Search pages by title or text, or type a title to start a new page."
-      // Results are ranked here and partly come from the server: cmdk must not re-filter.
       commandProps={{ shouldFilter: false, loop: true, value: selected, onValueChange: setSelected }}
     >
-      {/* The dialog unmounts its content when closed, so every open starts fresh. */}
       <SwitcherBody onClose={() => onOpenChange(false)} selected={selected} onSelect={setSelected} />
     </CommandDialog>
   );
@@ -65,15 +61,12 @@ function SwitcherBody({
   const [textHits, setTextHits] = useState<SearchHit[]>([]);
   const [searching, setSearching] = useState(false);
   const today = useNow();
-  // A title as it reads ("Standup Today"), which is also what a search should match.
   const read = (node: NoteNode) => titleText(node.title, today);
 
   const q = query.trim().toLowerCase();
 
-  // Titles are all in the sidebar tree already: match them instantly, best match first.
   const titleHits = useMemo(() => {
     if (!q) {
-      // The pages opened last come first, then the tree in order.
       const byId = new Map(tree.map((node) => [node.id, node]));
       const recent = readRecent(demo)
         .map((id) => byId.get(id))
@@ -95,7 +88,6 @@ function SwitcherBody({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [tree, q, activeId, demo, today?.toDateString()]);
 
-  // Text inside pages lives on the server (in the demo, in this browser).
   useEffect(() => {
     if (q.length < 2) {
       setTextHits([]);
@@ -120,16 +112,12 @@ function SwitcherBody({
     };
   }, [q, searchPages]);
 
-  // Skip pages already listed, and ones hidden by a delete waiting to be undone.
   const bodyHits = useMemo(() => {
     const seen = new Set(titleHits.map((node) => node.id));
     const known = new Set(tree.map((node) => node.id));
     return textHits.filter((node) => !seen.has(node.id) && known.has(node.id));
   }, [titleHits, textHits, tree]);
 
-  // Text matches arrive after the query, when "New page" may already hold the highlight.
-  // Enter should open what was found, not make a page: hand the highlight to the first
-  // result whenever the highlighted row is "New page" or is no longer listed.
   const values = useMemo(
     () => [...titleHits.map((node) => `pages-${node.id}`), ...bodyHits.map((node) => `text-${node.id}`)],
     [titleHits, bodyHits]
@@ -137,7 +125,6 @@ function SwitcherBody({
   useEffect(() => {
     if (values.length === 0) return;
     if (selected === "create" || !values.includes(selected)) onSelect(values[0]);
-    // Only a change in results moves the highlight; arrowing to "New page" stays put.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [values]);
 
@@ -158,7 +145,6 @@ function SwitcherBody({
 
   const pageItem = (node: NoteNode | SearchHit, group: string) => {
     const path = pathOf(node);
-    // A text match shows the line it was found in, the match itself in the ink color.
     const snippet = "snippet" in node ? node.snippet : null;
     return (
       <CommandItem key={`${group}-${node.id}`} value={`${group}-${node.id}`} onSelect={() => openPage(node)}>
@@ -191,7 +177,6 @@ function SwitcherBody({
         value={query}
         onValueChange={setQuery}
         placeholder="Search pages or type a new title"
-        // 16px on touch screens: iOS zooms the page into any smaller field.
         className="[@media(pointer:coarse)]:text-base"
       />
       <CommandList className="max-h-[min(24rem,60vh)]">

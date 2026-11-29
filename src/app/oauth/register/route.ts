@@ -9,9 +9,6 @@ import {
   type AuthMethod,
 } from "@/lib/oauth";
 
-// RFC 7591 dynamic client registration. Open by design: registering only lets an
-// app *ask*; nothing is granted until you log in and approve it on the consent page.
-
 export const dynamic = "force-dynamic";
 
 const invalid = (error: string, description: string) =>

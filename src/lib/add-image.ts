@@ -2,7 +2,6 @@ import { getPage, loadPage, saveImage, updatePage, type Writer } from "./db";
 import { imageUrl, type ImageType } from "./images";
 import { appendContent } from "./markdown";
 
-/** Tries an append makes in all when the page keeps changing under it (the first one included). */
 export const APPEND_ATTEMPTS = 3;
 
 export type AddImageResult =
@@ -10,12 +9,6 @@ export type AddImageResult =
   | { status: "missing" }
   | { status: "busy" };
 
-/**
- * Keeps a picture and adds it as its own block at the end of a page, for the MCP tool
- * add_image and for upload links. The caller has already checked the type and size.
- * Appends the way update_page does: only onto the version it read, again if the page
- * moved on. "busy" means the picture was kept but the page kept changing, so it isn't on it.
- */
 export async function addImageToPage(
   pageId: string,
   type: ImageType,

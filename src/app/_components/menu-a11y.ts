@@ -2,16 +2,6 @@
 
 import { useEffect, useRef } from "react";
 
-/**
- * The "/", "@" and Turn into menus leave focus in the text, so a screen reader would not
- * hear the arrow keys move through them. While one is open, the text it belongs to (the
- * focused editor or title) points at the list and at the highlighted option, the pattern
- * for a text box with a list of suggestions. Everything is taken off again when the menu
- * closes.
- *
- * `active` is the highlighted option's index, or null when the list is empty. Options get
- * their ids from `optionId(listId, index)`.
- */
 export function useOwnedListbox(listId: string, active: number | null) {
   const owner = useRef<HTMLElement | null>(null);
 

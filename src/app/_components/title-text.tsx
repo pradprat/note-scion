@@ -4,7 +4,6 @@ import { useSyncExternalStore } from "react";
 import { toISODate } from "@/lib/dates";
 import { titleText } from "@/lib/title-dates";
 
-/** Calls `onChange` just after each midnight, and when the tab comes back into view. */
 function subscribeDay(onChange: () => void): () => void {
   let timer: ReturnType<typeof setTimeout>;
   const schedule = () => {
@@ -15,7 +14,6 @@ function subscribeDay(onChange: () => void): () => void {
       schedule();
     }, next.getTime() - now.getTime());
   };
-  // A laptop that slept through midnight doesn't fire the timer on time.
   const onVisible = () => {
     if (document.visibilityState === "visible") onChange();
   };
@@ -27,10 +25,6 @@ function subscribeDay(onChange: () => void): () => void {
   };
 }
 
-/**
- * Today's date in the browser, kept current across midnight; null while rendering on
- * the server and hydrating, where the visitor's clock and time zone aren't known.
- */
 export function useNow(): Date | null {
   const day = useSyncExternalStore(
     subscribeDay,
@@ -40,7 +34,6 @@ export function useNow(): Date | null {
   return day ? new Date() : null;
 }
 
-/** A page title as words, with its dates relative to today ("Standup Today"). */
 export function useTitle(title: string): string {
   return titleText(title, useNow());
 }

@@ -3,11 +3,6 @@ import { IMAGE_PATH, imageIdOf } from "./images";
 
 const UUID = "[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}";
 
-/**
- * A line that is only an image kept by the app, `![description](/api/images/<id>)`,
- * optionally with the site's origin in front. Other image links stay ordinary text, so
- * nothing is ever fetched from another site.
- */
 const LINE = `^ {0,3}!\\[((?:\\\\.|[^\\]\\\\\\n])*)\\]\\((?:https?://[^\\s/)]+)?(${IMAGE_PATH}${UUID})\\)[ \\t]*`;
 const IMAGE_LINE = new RegExp(`${LINE}(?:\\n|$)`, "i");
 const ANY_IMAGE_LINE = new RegExp(`${LINE}$`, "im");
@@ -15,14 +10,8 @@ const ANY_IMAGE_LINE = new RegExp(`${LINE}$`, "im");
 const altText = (alt: string) => alt.replace(/[\\[\]]/g, "\\$&").replace(/\s+/g, " ").trim();
 const unescapeAlt = (text: string) => text.replace(/\\(.)/g, "$1");
 
-/** Where an image may come from: the app's own storage, or (in the in-browser demo) the page itself. */
 const okSrc = (src: unknown) => imageIdOf(src) !== null || (typeof src === "string" && /^data:image\/(png|jpeg|webp|gif);base64,/.test(src));
 
-/**
- * An image on its own line, between blocks. Only where it is stored is kept (`src`), a
- * short description and the size it was saved at, so the page reserves its room before
- * the picture arrives.
- */
 export const NoteImage = Node.create({
   name: "noteImage",
   group: "block",
@@ -39,8 +28,6 @@ export const NoteImage = Node.create({
     };
   },
 
-  // Pasted HTML only becomes an image if it already points at the app's own storage, so
-  // a copied web page never makes the editor load pictures from elsewhere.
   parseHTML() {
     return [
       {
@@ -64,7 +51,6 @@ export const NoteImage = Node.create({
   markdownTokenizer: {
     name: "noteImage",
     level: "block",
-    // Without its own `start`, @tiptap/markdown probes with a throwaway lexer (see page-link.ts).
     start: (src) => ANY_IMAGE_LINE.exec(src)?.index ?? -1,
     tokenize(src) {
       const match = IMAGE_LINE.exec(src);

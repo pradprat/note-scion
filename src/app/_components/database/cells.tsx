@@ -8,15 +8,12 @@ import { dateLabel as relativeLabel, parseISODate } from "@/lib/dates";
 import { isOptionType, parseNumberInput, type CellValue, type DbProperty, type StatusGroup } from "@/lib/database-model";
 import { openDatePicker } from "../open-date-picker";
 
-/** A text field that sits in a cell: no box until it has focus. 16px on a phone, so iOS doesn't zoom. */
 export const CELL_INPUT =
   "h-8 w-full min-w-0 text-ellipsis rounded bg-transparent px-2 text-sm outline-none placeholder:text-muted-foreground focus-visible:ring-2 focus-visible:ring-ring [@media(pointer:coarse)]:h-10 [@media(pointer:coarse)]:text-base";
 
-/** A button that fills a cell and shows its value. */
 export const CELL_BUTTON =
   "flex h-8 w-full min-w-0 items-center gap-1 rounded px-2 text-left text-sm outline-none transition-colors duration-120 ease-out hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring [@media(pointer:coarse)]:h-10";
 
-/** "Today", "Tomorrow" or "Yesterday", else "Nov 12, 2026": short enough for a cell. */
 export function dateLabel(iso: string): string {
   const relative = relativeLabel(iso);
   if (relative === "Today" || relative === "Tomorrow" || relative === "Yesterday") return relative;
@@ -25,16 +22,10 @@ export function dateLabel(iso: string): string {
 
 const EMPTY = <span className="text-muted-foreground">Empty</span>;
 
-/**
- * A field that keeps what is being typed itself and passes every change on, so the caret
- * stays put while the page updates behind it. A value that changes from outside (undo, an
- * edit from Claude) replaces the text.
- */
 function useDraft<T>(value: T, same: (draft: string, value: T) => boolean, show: (value: T) => string) {
   const [draft, setDraft] = useState(() => show(value));
   useEffect(() => {
     setDraft((current) => (same(current, value) ? current : show(value)));
-    // `same` and `show` are fixed for a field's life.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [value]);
   return [draft, setDraft] as const;
@@ -88,13 +79,6 @@ export function TextCell({
   );
 }
 
-/**
- * A number field. What is typed is kept in the field and the stored number changes only
- * when the text is leaving (blur, Enter, Escape) and is a number or empty: text that is
- * not a number is marked and, on leaving, replaced by the stored number, so a typo can
- * never clear a value. Emptying the field on purpose does. One edit is one change, so
- * one Ctrl+Z takes it back.
- */
 export function NumberCell({
   value,
   onChange,
@@ -108,7 +92,6 @@ export function NumberCell({
 }) {
   const show = (number: number | undefined) => (number === undefined ? "" : String(number));
   const [draft, setDraft] = useState(show(value));
-  // A number changed from outside (undo, an edit from Claude) replaces the text.
   useEffect(() => setDraft(show(value)), [value]);
   const parsed = parseNumberInput(draft);
   const invalid = parsed.kind === "invalid";
@@ -136,7 +119,6 @@ export function NumberCell({
       onChange={(event) => setDraft(event.target.value)}
       onBlur={leave}
       onKeyDown={(event) => {
-        // Escape closes the dialog this may sit in without a blur: keep what was typed first.
         if (event.key === "Enter" || event.key === "Escape") leave();
       }}
     />
@@ -165,13 +147,11 @@ export function CheckboxCell({
   );
 }
 
-/** A status's place in the work, drawn as an outline, a half-filled dot or a check: no color. */
 export function StatusIcon({ group }: { group: StatusGroup | undefined }) {
   const Icon = group === "done" ? CircleCheck : group === "doing" ? CircleDot : Circle;
   return <Icon aria-hidden size={14} className="shrink-0 text-muted-foreground" />;
 }
 
-/** An option's name on a quiet chip; a status leads with its icon. */
 export function OptionChip({ name, group, status }: { name: string; group?: StatusGroup; status?: boolean }) {
   return (
     <span className="inline-flex max-w-full items-center gap-1 rounded bg-muted px-1.5 py-0.5 text-sm leading-snug">
@@ -333,7 +313,6 @@ function DateCell({
   );
 }
 
-/** The editor for one cell, by the type of its property. `label` names it for a screen reader. */
 export function Cell({
   property,
   value,
@@ -347,7 +326,6 @@ export function Cell({
   onChange: (value: CellValue | null) => void;
   label: string;
   multiline?: boolean;
-  /** Shown in an empty text or number cell: the dialog says "Empty", the table stays blank. */
   placeholder?: string;
 }) {
   switch (property.type) {
@@ -381,7 +359,6 @@ export function Cell({
   }
 }
 
-/** A value read-only and small, for a card on the board. Nothing for an empty cell. */
 export function CellSummary({ property, value }: { property: DbProperty; value: CellValue | undefined }) {
   if (value === undefined) return null;
   switch (property.type) {

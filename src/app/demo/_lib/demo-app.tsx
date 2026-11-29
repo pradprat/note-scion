@@ -8,11 +8,6 @@ import NotesShell from "../../_components/notes-shell";
 import { SIDEBAR_WIDTH_COOKIE_NAME, parseSidebarWidth } from "@/lib/sidebar-width";
 import { createDemoBackend, DEMO_BASE, getTree, loadDemo, subscribe } from "./demo-store";
 
-/**
- * The demo workspace: the real shell and views over the in-browser store. Pages live in
- * localStorage, which only exists in the browser, so nothing renders until it's read.
- * Every demo route is a static file; the open page comes from `?page=`.
- */
 export default function DemoApp({ children }: { children: React.ReactNode }) {
   const [ready, setReady] = useState(false);
 
@@ -26,7 +21,6 @@ export default function DemoApp({ children }: { children: React.ReactNode }) {
     };
   }, []);
 
-  // Blank while loading (a few milliseconds; the first visit also writes the samples).
   const blank = <div className="h-dvh bg-background" aria-busy="true" />;
   if (!ready) return blank;
   return (
@@ -42,7 +36,6 @@ function DemoWorkspace({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
   const page = useSearchParams().get("page");
   const activeId = pathname === DEMO_BASE ? page : null;
-  // Written by the shadcn SidebarProvider, as in the real app.
   const [sidebarOpen] = useState(() => !document.cookie.includes("sidebar_state=false"));
   const [sidebarWidth] = useState(() =>
     parseSidebarWidth(

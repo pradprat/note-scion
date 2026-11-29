@@ -11,12 +11,10 @@ import UndoToast from "./undo-toast";
 
 const LazyToaster = dynamic(() => import("./lazy-toaster"), { ssr: false });
 
-// The switcher (and the command-palette library under it) is only needed after Mod+K.
 const QuickSwitcher = dynamic(() => import("./quick-switcher"), { ssr: false });
 
 interface ShellContextValue {
   openSwitcher: () => void;
-  /** "⌘" on Apple platforms, "Ctrl" elsewhere. Empty until mounted. */
   modKey: string;
 }
 
@@ -28,27 +26,19 @@ export function useShell(): ShellContextValue {
   return value;
 }
 
-/**
- * The workspace frame: shadcn's sidebar (folds away on desktop with Mod+\, a sheet on
- * mobile), the scrolling main column, the Mod+K switcher and the undo toast.
- */
 export default function NotesShell({
   sidebarOpen,
   sidebarWidth,
   children,
 }: {
-  /** The folded state remembered in the sidebar cookie. */
   sidebarOpen: boolean;
-  /** The desktop width in px remembered in the sidebar_width cookie. */
   sidebarWidth?: number;
   children: React.ReactNode;
 }) {
   const [switcherOpen, setSwitcherOpen] = useState(false);
-  // Not loaded until the first time it opens; after that it stays, so it can close with its animation.
   const [switcherUsed, setSwitcherUsed] = useState(false);
   if (switcherOpen && !switcherUsed) setSwitcherUsed(true);
   const [modKey, setModKey] = useState("");
-  // The toast library loads on the first toast, not with the page.
   const [toasts, setToasts] = useState(false);
   useEffect(() => {
     if (toasterWanted()) setToasts(true);
@@ -62,7 +52,6 @@ export default function NotesShell({
 
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
-      // The editor claims Mod+K for links while text is selected and marks it handled.
       if (event.defaultPrevented || event.altKey) return;
       const mod = event.metaKey || event.ctrlKey;
       if (mod && !event.shiftKey && event.key.toLowerCase() === "k") {
@@ -99,10 +88,8 @@ function ShellBody({
   const { activeId } = useNotes();
   const { setOpenMobile } = useSidebar();
 
-  // Close the mobile sheet once a page is picked (the demo changes the page, not the path).
   useEffect(() => setOpenMobile(false), [pathname, activeId, setOpenMobile]);
 
-  // The switcher takes over from the mobile sheet rather than stacking on it.
   const openSwitcher = useCallback(() => {
     setOpenMobile(false);
     open();
@@ -110,7 +97,6 @@ function ShellBody({
 
   return (
     <ShellContext.Provider value={{ openSwitcher, modKey }}>
-      {/* First stop for the keyboard: past the page tree, straight to the page title. */}
       <a
         href="#main"
         onClick={(event) => {
@@ -124,9 +110,6 @@ function ShellBody({
         Skip to page
       </a>
       <Sidebar />
-      {/* The main column scrolls on its own, so the sidebar and top bar stay put. Its
-          scrollbar's room is kept even on short pages, so the page column doesn't shift
-          sideways when you move between a short page and a long one. */}
       <SidebarInset
         id="main"
         tabIndex={-1}

@@ -7,7 +7,6 @@ import { turnInto, type BlockKind } from "@/lib/turn-into";
 import { BlockMenuList, SLASH_ITEMS, matchesQuery, type BlockMenuHandle, type SlashItem } from "./slash-menu";
 import { floatMenu } from "./slash-command";
 
-/** The kinds a block can turn into, in menu order, each shown as its "/" entry. */
 const KINDS: [BlockKind, string][] = [
   ["text", "Text"],
   ["heading1", "Heading 1"],
@@ -31,11 +30,6 @@ const ITEMS: TurnIntoItem[] = KINDS.flatMap(([kind, title]) => {
   return item ? [{ ...item, kind }] : [];
 });
 
-/**
- * The block types a block can become, opened from its grip. It looks and works like the
- * "/" menu: arrow keys, Enter or Tab, and typing narrows the list. Escape, a click
- * elsewhere, or the page changing closes it.
- */
 export function TurnIntoMenu({
   editor,
   pos,
@@ -44,11 +38,8 @@ export function TurnIntoMenu({
   onClose,
 }: {
   editor: Editor;
-  /** Where the block starts. */
   pos: number;
-  /** What it is now. */
   current: BlockKind;
-  /** The grip it hangs from. */
   anchor: HTMLElement;
   onClose: () => void;
 }) {
@@ -69,7 +60,6 @@ export function TurnIntoMenu({
     [items, current, editor, pos, onClose]
   );
 
-  // Hangs below the grip, or above it when there's more room there.
   useLayoutEffect(() => {
     const box = boxRef.current;
     if (!box) return;
@@ -78,7 +68,6 @@ export function TurnIntoMenu({
     return () => menu.destroy();
   }, [anchor, editor]);
 
-  // The editor keeps focus (the block stays selected), so keys are caught before it sees them.
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
       if (event.isComposing) return;
@@ -88,17 +77,13 @@ export function TurnIntoMenu({
         onClose();
         editor.commands.focus();
       } else if (listRef.current?.onKeyDown(event)) {
-        // Moved or picked.
       } else if (plain && event.key === "Backspace") {
         setQuery((q) => q.slice(0, -1));
       } else if (plain && event.key.length === 1) {
-        // A leading space would match nothing new.
         if (query || event.key !== " ") setQuery((q) => q + event.key);
       } else if (event.key === "Enter" || event.key === "Tab") {
-        // Nothing matches: stay put rather than typing into the block.
       } else {
         handled = false;
-        // Anything else (a shortcut, say) is for the page.
         if (!["Shift", "Control", "Alt", "Meta"].includes(event.key)) onClose();
       }
       if (handled) {
@@ -108,7 +93,6 @@ export function TurnIntoMenu({
     };
     const onPointer = (event: PointerEvent) => {
       const target = event.target as Node | null;
-      // The grip toggles the menu itself.
       if (target && (boxRef.current?.contains(target) || anchor.contains(target))) return;
       onClose();
     };
@@ -126,7 +110,6 @@ export function TurnIntoMenu({
   }, [editor, anchor, onClose, query]);
 
   return createPortal(
-    // The list comes first: floatMenu measures the box's first child.
     <div ref={boxRef} style={{ position: "fixed", top: 0, left: 0, zIndex: 50 }}>
       <BlockMenuList
         ref={listRef}

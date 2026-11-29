@@ -19,10 +19,6 @@ import {
 import { disconnectClient } from "@/lib/oauth";
 import type { NoteNode, NotePage, NotePatch, SearchHit } from "@/lib/types";
 
-// Login and logout are route handlers in ../session, not actions: Next 15.1 runs a
-// form action submitted without JavaScript outside the request scope, so cookies()
-// throws there.
-
 const MAX_TITLE = 500;
 const MAX_ICON = 16;
 const MAX_CONTENT_BYTES = 2_000_000;
@@ -41,16 +37,11 @@ export async function createPageAction(
   return { ...node, title: clean };
 }
 
-/** The stored copy, for resolving a save conflict, so it never comes from the cache. */
 export async function getPageAction(id: string): Promise<NotePage | null> {
   await requireSession();
   return loadPage(id);
 }
 
-/**
- * Saves a patch made on top of version `baseUpdatedAt`. Pass null to overwrite whatever
- * is stored (the "keep my version" choice after a conflict).
- */
 export async function updatePageAction(
   id: string,
   patch: NotePatch,
@@ -90,14 +81,12 @@ export async function updatePageAction(
   return updatePage(id, clean, "owner", baseUpdatedAt);
 }
 
-/** The owner has reviewed what Claude changed on a page: stop marking it. */
 export async function markReviewedAction(id: string): Promise<void> {
   await requireSession();
   if (!isPageId(id)) throw new Error("Invalid page");
   await markReviewed(id);
 }
 
-/** Sends a page and its sub-pages to the trash. */
 export async function trashPageAction(id: string): Promise<void> {
   await requireSession();
   if (!isPageId(id)) throw new Error("Invalid page");
@@ -123,7 +112,6 @@ export async function emptyTrashAction(): Promise<void> {
 
 export type MoveResult = { ok: true } | { ok: false; message: string };
 
-/** Drag and drop in the sidebar: a new parent (null = top level) and an exact slot. */
 export async function movePageAction(
   id: string,
   parentId: string | null,
@@ -142,7 +130,6 @@ export async function movePageAction(
   }
 }
 
-/** Full-text matches for the quick switcher; titles are matched in the browser. */
 export async function searchPagesAction(query: string): Promise<SearchHit[]> {
   await requireSession();
   if (typeof query !== "string") return [];
@@ -151,7 +138,6 @@ export async function searchPagesAction(query: string): Promise<SearchHit[]> {
   return searchPages(q, 12);
 }
 
-/** Revokes every token a connected app holds (Connected apps page). */
 export async function disconnectAppAction(clientId: string): Promise<void> {
   await requireSession();
   if (typeof clientId !== "string" || !clientId || clientId.length > 200) throw new Error("Invalid app");

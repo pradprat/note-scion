@@ -10,10 +10,6 @@ import TopBar from "../_components/top-bar";
 import { claudePageId, DEMO_BASE, demoHref, firstRootId, peekPage, subscribe } from "./_lib/demo-store";
 import SimulateClaude from "./_lib/simulate-claude";
 
-/**
- * `/demo?page=<id>` shows that page; plain `/demo` opens the first one, as the real
- * workspace does.
- */
 export default function DemoPage() {
   const id = useSearchParams().get("page");
   return id ? <OpenPage id={id} /> : <FirstPage />;
@@ -28,15 +24,11 @@ const watchNarrow = (listener: () => void) => {
 
 function OpenPage({ id }: { id: string }) {
   const read = useCallback(() => peekPage(id), [id]);
-  // A save from another tab arrives here as a newer copy; the page view handles it.
   const page = useSyncExternalStore(subscribe, read, read);
-  // On a phone the button sits under the title, where it's seen without scrolling; the
-  // page then scrolls down to the to-do it adds.
   const narrow = useSyncExternalStore(watchNarrow, () => window.matchMedia(NARROW).matches, () => false);
 
   if (!page) return <Missing />;
   const claude = page.id === claudePageId();
-  // Keyed so moving between pages remounts the editor with fresh state.
   return (
     <PageView
       key={page.id}

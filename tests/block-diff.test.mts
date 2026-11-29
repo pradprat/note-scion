@@ -1,9 +1,3 @@
-/**
- * What changed between two versions of a page, and "Keep both" after a conflict
- * (src/lib/block-diff.ts, src/lib/merge.ts):
- *
- *   bun test
- */
 import { describe, expect, test } from "bun:test";
 import { getSchema } from "@tiptap/core";
 import type { Node as PMNode } from "@tiptap/pm/model";
@@ -39,7 +33,6 @@ describe("diffUnits", () => {
     const next = doc("One\n\nFour");
     const found = diffUnits(unitsOf(doc("One\n\nTwo\n\nThree\n\nFour")), unitsOf(next), next.content.size);
     expect(found.map(inWords)).toEqual(["Removed 2 paragraphs"]);
-    // Where "Four" now starts.
     expect(found[0].at).toBe(unitsOf(next)[1].pos);
   });
 

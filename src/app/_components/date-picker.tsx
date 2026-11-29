@@ -13,13 +13,11 @@ const day = (year: number, month: number, date: number) => new Date(year, month,
 const sameDay = (a: Date, b: Date) =>
   a.getFullYear() === b.getFullYear() && a.getMonth() === b.getMonth() && a.getDate() === b.getDate();
 
-/** Same day of the month, clamped to the month's last day (Jan 31 → Feb 28). */
 function shiftMonths(date: Date, months: number): Date {
   const last = day(date.getFullYear(), date.getMonth() + months + 1, 0).getDate();
   return day(date.getFullYear(), date.getMonth() + months, Math.min(date.getDate(), last));
 }
 
-/** The first day of the week where the reader is: Monday in most places, Sunday in the US. */
 function weekStart(): number {
   try {
     const locale = new Intl.Locale(navigator.language) as Intl.Locale & {
@@ -27,9 +25,8 @@ function weekStart(): number {
       weekInfo?: { firstDay: number };
     };
     const first = (locale.getWeekInfo?.() ?? locale.weekInfo)?.firstDay;
-    if (first) return first % 7; // 1 = Monday … 7 = Sunday
+    if (first) return first % 7;
   } catch {
-    // An unknown locale: fall back below.
   }
   return 0;
 }
@@ -37,11 +34,6 @@ function weekStart(): number {
 const MONTH = new Intl.DateTimeFormat("en-US", { month: "long", year: "numeric" });
 const WEEKDAY = new Intl.DateTimeFormat("en-US", { weekday: "short" });
 
-/**
- * A month to pick a day from, for an "@" date. Arrow keys move by day and week, Page Up
- * and Page Down by month (with Shift, by year), Home and End to the ends of the week.
- * Six rows always, so the grid doesn't change height from month to month.
- */
 function DatePicker({
   anchor,
   value,
@@ -66,7 +58,6 @@ function DatePicker({
   const days = Array.from({ length: 42 }, (_, i) => day(year, month, 1 - lead + i));
   const weekdays = days.slice(0, 7).map((date) => WEEKDAY.format(date));
 
-  // Focus follows the focused day, as it moves by key or by changing month.
   const focusDay = () =>
     gridRef.current?.querySelector<HTMLElement>(`[data-iso="${toISODate(focused)}"]`)?.focus();
   useEffect(focusDay, [focused]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -94,11 +85,8 @@ function DatePicker({
       <PopoverContent
         align="start"
         sideOffset={6}
-        // The page's own side gutter: on a phone it stays clear of the screen's edge.
         collisionPadding={16}
         aria-label="Change date"
-        // Focus goes to the day itself, once the click that opened this has finished
-        // putting the cursor in the page. On close, the page takes it back (date-mention).
         onOpenAutoFocus={(event) => {
           event.preventDefault();
           requestAnimationFrame(focusDay);
@@ -196,7 +184,6 @@ function DatePicker({
   );
 }
 
-/** A day: 32px, or 40px for a finger. */
 const CELL = "h-8 w-8 [@media(pointer:coarse)]:h-10 [@media(pointer:coarse)]:w-10";
 const NAV_BUTTON =
   "h-7 w-7 text-muted-foreground [@media(pointer:coarse)]:h-10 [@media(pointer:coarse)]:w-10 [&_svg]:size-4";
@@ -207,18 +194,12 @@ function closeDatePicker() {
   if (!current) return;
   const { root, host } = current;
   current = null;
-  // Unmounting during a React event from inside this root isn't allowed: wait a tick.
   queueMicrotask(() => {
     root.unmount();
     host.remove();
   });
 }
 
-/**
- * Opens the month picker beside a date in the text. One at a time: opening another
- * closes this one. `onPick` gets the chosen day as `YYYY-MM-DD`; `onDismiss` runs when it
- * closes without a pick (Escape, a click outside).
- */
 export function openDatePicker({
   anchor,
   value,

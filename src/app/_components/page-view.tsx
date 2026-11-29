@@ -38,33 +38,17 @@ const SAVE_DELAY = 800;
 
 const newer = (a: string, b: string) => Date.parse(a) > Date.parse(b);
 
-/**
- * Lets something under the page hold its autosave for a while: the demo's stand-in for
- * Claude holds it through the countdown, so typing then is still unsaved when the edit
- * lands, which is what makes a real conflict. Edits still save when you leave the page.
- */
 const HoldSavesContext = createContext<(held: boolean) => void>(() => {});
 export const useHoldSaves = () => useContext(HoldSavesContext);
 
-/**
- * For the demo's stand-in for Claude: where the page stands, and a way to bring the next
- * change into view once it lands, the way the owner would scroll to it.
- */
 const PageStatusContext = createContext<SaveStatus>("saved");
 export const usePageStatus = () => useContext(PageStatusContext);
 const RevealContext = createContext<() => void>(() => {});
 export const useRevealNextChange = () => useContext(RevealContext);
 
-/**
- * Batches edits into one debounced, strictly ordered save per pause in typing. Every save
- * names the version it was made on; if the page was saved elsewhere since (Claude over
- * MCP, another tab), the server refuses it and the page stops saving until the conflict
- * is resolved, rather than writing an old copy over the newer one.
- */
 function useAutosave(page: NotePage, applyRemote: (page: NotePage) => void) {
   const backend = useBackend();
   const [status, setStatus] = useState<SaveStatus>("saved");
-  // The last edit, if an MCP client made it. Our own save makes us the last editor.
   const [mcpEdit, setMcpEdit] = useState(page.mcpEdit);
   const pending = useRef<NotePatch>({});
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -73,9 +57,7 @@ function useAutosave(page: NotePage, applyRemote: (page: NotePage) => void) {
   const inFlight = useRef(false);
   const blocked = useRef(false);
   const held = useRef(false);
-  // The body as stored now, to tell an edit from the editor tidying what it loaded.
   const stored = useRef(comparable(page.content));
-  // The same stored copy as it is, for comparing both sides of a conflict with it.
   const storedPage = useRef<McpBase>({ title: page.title, icon: page.icon, content: page.content });
 
   const hasPending = () => Object.keys(pending.current).length > 0;
@@ -85,7 +67,6 @@ function useAutosave(page: NotePage, applyRemote: (page: NotePage) => void) {
       if (timer.current) clearTimeout(timer.current);
       timer.current = null;
       if (blocked.current && !overwrite) return chain.current;
-      // Chained so an older save can never land after a newer one.
       chain.current = chain.current.then(async () => {
         const patch = pending.current;
         if (Object.keys(patch).length === 0) return;
@@ -93,9 +74,6 @@ function useAutosave(page: NotePage, applyRemote: (page: NotePage) => void) {
         inFlight.current = true;
         setStatus("saving");
         try {
-          // ProseMirror builds node attrs with Object.create(null). React's action
-          // serializer only sends plain objects as data and turns anything else into an
-          // opaque reference the server can't read, so hand it plain JSON.
           const result = await backend.updatePage(
             page.id,
             JSON.parse(JSON.stringify(patch)) as NotePatch,
@@ -109,7 +87,6 @@ function useAutosave(page: NotePage, applyRemote: (page: NotePage) => void) {
             setMcpEdit(null);
             setStatus(hasPending() ? "unsaved" : "saved");
           } else {
-            // Keep what didn't land, under anything typed since.
             pending.current = { ...patch, ...pending.current };
             blocked.current = true;
             setStatus(result.status);
@@ -128,8 +105,6 @@ function useAutosave(page: NotePage, applyRemote: (page: NotePage) => void) {
 
   const schedule = useCallback(
     (patch: NotePatch) => {
-      // Not an edit: the editor only tidied the stored page. Saving it would cost a write
-      // for nothing, and if Claude's edit arrived meanwhile it would pass for a conflict.
       const keys = Object.keys(patch);
       if (
         keys.length === 1 &&
@@ -151,14 +126,11 @@ function useAutosave(page: NotePage, applyRemote: (page: NotePage) => void) {
   const hold = useCallback(
     (on: boolean) => {
       held.current = on;
-      // Released: what was typed meanwhile saves as usual, unless it's now a conflict.
       if (!on && hasPending() && !blocked.current) schedule({});
     },
     [schedule]
   );
 
-  // A fresher copy from the server (refresh on focus). Nothing unsaved here: take it.
-  // Unsaved edits on top of an older copy: that's a conflict, say so before saving.
   useEffect(() => {
     if (inFlight.current || !newer(page.updatedAt, base.current)) return;
     if (hasPending() || blocked.current) {
@@ -174,7 +146,6 @@ function useAutosave(page: NotePage, applyRemote: (page: NotePage) => void) {
     applyRemote(page);
   }, [page, applyRemote]);
 
-  /** Drops local edits and loads what is stored now. */
   const loadLatest = useCallback(async () => {
     if (timer.current) clearTimeout(timer.current);
     await chain.current;
@@ -195,11 +166,6 @@ function useAutosave(page: NotePage, applyRemote: (page: NotePage) => void) {
 
   const keepMine = useCallback(() => flush(true), [flush]);
 
-  /**
-   * "Keep both": takes the newer copy as the version to save on, puts the combined page
-   * in the editor, and saves it. If the page changes yet again meanwhile, that's a new
-   * conflict, as any save would be.
-   */
   const keepBoth = useCallback(
     async (latest: NotePage, merged: McpBase) => {
       if (timer.current) clearTimeout(timer.current);
@@ -221,7 +187,6 @@ function useAutosave(page: NotePage, applyRemote: (page: NotePage) => void) {
     [applyRemote, flush]
   );
 
-  /** The owner has looked over the changes: stop marking them, here and in storage. */
   const markReviewed = useCallback(async () => {
     await backend.markReviewed(page.id);
     setMcpEdit((edit) => edit && { ...edit, base: null });
@@ -241,7 +206,6 @@ function useAutosave(page: NotePage, applyRemote: (page: NotePage) => void) {
     return () => {
       document.removeEventListener("visibilitychange", onHide);
       window.removeEventListener("beforeunload", onBeforeUnload);
-      // Leaving the page inside the app: save whatever is still waiting.
       void flush();
     };
   }, [flush]);
@@ -249,14 +213,12 @@ function useAutosave(page: NotePage, applyRemote: (page: NotePage) => void) {
   return { status, mcpEdit, storedPage, schedule, flush, loadLatest, keepMine, keepBoth, markReviewed, hold };
 }
 
-/** `after` sits in the page column under the last block, outside the editable text. */
 export default function PageView({
   page,
   before,
   after,
 }: {
   page: NotePage;
-  /** Between the title and the body. */
   before?: React.ReactNode;
   after?: React.ReactNode;
 }) {
@@ -268,7 +230,6 @@ export default function PageView({
   const [icon, setIcon] = useState(page.icon);
   const [pickerOpen, setPickerOpen] = useState(false);
   const editorRef = useRef<Editor | null>(null);
-  // Also kept as state, for what has to follow the editor once it exists (the marks).
   const [editor, setEditor] = useState<Editor | null>(null);
   const titleRef = useRef<TitleEditorHandle>(null);
 
@@ -286,8 +247,6 @@ export default function PageView({
   const { status, mcpEdit, storedPage, schedule, flush, loadLatest, keepMine, keepBoth, markReviewed, hold } =
     useAutosave(page, applyRemote);
 
-  // Mark what Claude changed since the owner's last save. The new body is in the editor
-  // by now (applyRemote runs before this renders), so it's measured against the right copy.
   const base = mcpEdit?.base ?? null;
   useEffect(() => {
     if (!editor) return;
@@ -295,9 +254,6 @@ export default function PageView({
   }, [editor, base]);
   const { changes, summary } = useClaudeChanges(editor);
 
-  // Asked for just before an edit arrives: once it's marked, scroll to the newest change
-  // (the last one down the page). Stale after a few seconds, so a conflict or an edit
-  // that never came doesn't move the page later.
   const revealAsked = useRef(0);
   const revealNextChange = useCallback(() => {
     revealAsked.current = Date.now();
@@ -319,7 +275,6 @@ export default function PageView({
       ]
     : [];
 
-  /** Both sides of a save conflict, measured against the copy they were both made on. */
   const compare = useCallback(async (): Promise<Comparison> => {
     const latest = await backend.getPage(page.id);
     const current = editorRef.current;
@@ -367,10 +322,8 @@ export default function PageView({
 
   const ancestors = ancestorsOf(page.id);
 
-  // The browser tab follows the title as it's typed, with its dates read relative to today.
   const tabTitle = useTitle(title);
   useEffect(() => {
-    // The demo is named for the project, as its sidebar and its other tabs are.
     document.title = `${backend.demo ? "note-scion demo" : "Notes"} | ${tabTitle}`;
   }, [tabTitle, backend.demo]);
 
@@ -385,7 +338,6 @@ export default function PageView({
 
   const changeIcon = (value: string | null) => {
     setIcon(value);
-    // The popover hands focus back to its trigger as it closes.
     setPickerOpen(false);
     patchNode(page.id, { icon: value });
     schedule({ icon: value });
@@ -397,7 +349,6 @@ export default function PageView({
     setEditor(ready);
   }, []);
 
-  /** "/page" in the body: a new page inside this one. */
   const createChild = useCallback(async () => {
     try {
       return (await createPage(page.id)).id;
@@ -405,16 +356,10 @@ export default function PageView({
       return null;
     }
   }, [createPage, page.id]);
-  // Leaving saves the new block here first (the autosave flushes on unmount).
   const openPage = useCallback((id: string) => router.push(href(`/${id}`)), [router, href]);
 
-  /** Back up from the page body: the cursor lands at the end of the title. */
   const focusTitleEnd = useCallback(() => titleRef.current?.focusEnd(), []);
 
-  /**
-   * Enter or Down in the title moves into the page. What followed the cursor comes down
-   * as the page's first line; on an empty page it takes the blank line's place.
-   */
   const leaveTitle = useCallback((rest: JSONContent[] | null) => {
     const editor = editorRef.current;
     if (!editor) return;
@@ -426,10 +371,6 @@ export default function PageView({
     editor.chain().insertContentAt(at, { type: "paragraph", content: rest }).setTextSelection(1).focus().run();
   }, []);
 
-  /**
-   * A click in the open space under the page writes at its end. When the page ends in a
-   * list, heading or code, a fresh line is added there first so the click starts plain text.
-   */
   const writeAtEnd = (event: React.MouseEvent) => {
     const editor = editorRef.current;
     if (!editor || event.button !== 0) return;
@@ -476,8 +417,6 @@ export default function PageView({
                 <BreadcrumbSeparator />
               </Fragment>
             ))}
-            {/* Ancestors give way first. Factors stay at 1 or more: below that, a page with
-                no ancestors would take only part of the squeeze and spill into the status. */}
             <BreadcrumbItem className="min-w-[7rem] shrink">
               <BreadcrumbPage className="flex min-w-0 items-center gap-1.5 px-1">
                 {icon && <span aria-hidden>{icon}</span>}
@@ -510,7 +449,6 @@ export default function PageView({
               onPick={changeIcon}
               onRemove={icon ? () => changeIcon(null) : null}
             >
-              {/* One trigger for both states, so focus returns to it after a pick. */}
               <Button
                 variant="ghost"
                 aria-label={icon ? "Change icon" : undefined}
@@ -529,13 +467,10 @@ export default function PageView({
             </IconPicker>
           </div>
 
-          {/* The title is a text box, which a screen reader doesn't list among headings:
-              this gives the page its one level-1 heading to jump to. */}
           <h1 className="sr-only">{tabTitle || "Untitled"}</h1>
           <TitleEditor
             ref={titleRef}
             title={page.title}
-            // A fresh page opens with the cursor in the title (only on first open).
             autoFocus={!page.title && !page.content}
             onChange={changeTitle}
             onExit={leaveTitle}
@@ -552,7 +487,6 @@ export default function PageView({
           onOpenPage={openPage}
         />
         {after && <PageControls hold={hold} status={status} reveal={revealNextChange}>{after}</PageControls>}
-        {/* Mouse-only shortcut; from the keyboard the end of the page is Mod+End. */}
         <div aria-hidden className="h-[max(10rem,35vh)] cursor-text" onMouseDown={writeAtEnd} />
       </article>
     </>
@@ -583,13 +517,9 @@ type Comparison =
   | {
       kind: "ready";
       latest: NotePage;
-      /** What the newer version changed, in words. */
       theirs: string[];
-      /** What your unsaved edits changed, in words. */
       mine: string[];
-      /** Both sets of edits together, when they touch different blocks. */
       merged: McpBase | null;
-      /** Why they can't be kept together. */
       reason: string | null;
     }
   | { kind: "missing" }
@@ -612,8 +542,6 @@ function ConflictBar({
   const [showChanges, setShowChanges] = useState(false);
   const [comparison, setComparison] = useState<Comparison | "loading">("loading");
 
-  // Measured as the bar appears, so "Keep both" can say at once whether it's possible,
-  // and again when the changes are opened, in case the page moved on meanwhile.
   const compareRef = useRef(compare);
   compareRef.current = compare;
   useEffect(() => {
@@ -634,12 +562,10 @@ function ConflictBar({
 
   return (
     <div className="sticky top-12 z-10 border-y bg-muted px-6 py-2.5 sm:px-0">
-      {/* Same column as the page text below, so the warning reads as part of the page. */}
       <div className="mx-auto max-w-3xl text-sm sm:px-16">
         <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
           {status === "conflict" ? (
             <>
-              {/* Only the message is the alert, so opening the changes isn't read out again. */}
               <p role="alert" className="min-w-0 flex-1 basis-64">
                 <span className="font-medium">This page changed somewhere else</span>
                 <span className="text-muted-foreground">
@@ -655,7 +581,6 @@ function ConflictBar({
                       : "The version you keep replaces the other one."}
                 </span>
               </p>
-              {/* Neither single version is the obvious choice, so neither looks like the default. */}
               <div className="flex min-w-0 flex-wrap items-center gap-2">
                 <Button
                   variant="ghost"
@@ -663,14 +588,12 @@ function ConflictBar({
                   aria-expanded={showChanges}
                   aria-controls="notes-what-changed"
                   onClick={() => setShowChanges((open) => !open)}
-                  // The bar is already the muted fill a ghost hover uses: the page color shows instead.
                   className={cn("hover:bg-background", COARSE_BUTTON)}
                 >
                   {showChanges ? "Hide what changed" : "See what changed"}
                 </Button>
                 <div className="flex flex-wrap gap-2">
                   {ready && (
-                    // Focusable while it can't be used, so its reason (in the message) is read with it.
                     <Button
                       variant="outline"
                       size="sm"
@@ -709,11 +632,6 @@ function ConflictBar({
   );
 }
 
-/**
- * What each side changed since the copy both were made on, in words, so the choice
- * between versions isn't made blind. The whole newer page, as Markdown (the form Claude
- * reads and writes), is one click further.
- */
 function WhatChanged({ id, comparison }: { id: string; comparison: Comparison | "loading" }) {
   const [whole, setWhole] = useState(false);
   return (
@@ -766,7 +684,6 @@ function ChangeList({ heading, items }: { heading: string; items: string[] }) {
   );
 }
 
-/** The newer copy, read-only, as Markdown. */
 function NewerPage({ page }: { page: NotePage }) {
   const { tree } = useNotes();
   const [body, setBody] = useState<string | null>(null);
@@ -798,10 +715,8 @@ function NewerPage({ page }: { page: NotePage }) {
   );
 }
 
-/** Taller buttons where the pointer is a finger. */
 const COARSE_BUTTON = "[@media(pointer:coarse)]:h-10";
 
-/** Copies this page's address. The link only opens for someone signed in. */
 function CopyLinkButton({ id }: { id: string }) {
   const { href, demo } = useBackend();
   const [copied, setCopied] = useState(false);
@@ -812,7 +727,6 @@ function CopyLinkButton({ id }: { id: string }) {
     return () => clearTimeout(timer);
   }, [copied]);
 
-  // A demo link only opens in the browser that wrote the page.
   if (demo) return null;
 
   const copy = async () => {
@@ -841,15 +755,6 @@ function CopyLinkButton({ id }: { id: string }) {
 
 type ReviewItem = { text: string; at: number | null } | ClaudeChange;
 
-/**
- * Where the page stands: "Saved", "Saving…", "Editing", or, when an MCP client made the
- * last edit, who and when ("Claude Code edited 4m ago"), in words and in the same quiet
- * style. Only the words sit in the live region, which stays mounted, so a screen reader
- * hears "Claude Code edited" once as the edit arrives, not again as the time counts up.
- *
- * While the changes since the owner's last save are known, the status opens a list of
- * them in words; each one goes to its block, and "Mark as reviewed" clears the marks.
- */
 function SaveIndicator({
   status,
   mcpEdit,
@@ -868,7 +773,6 @@ function SaveIndicator({
   onRetry: () => void;
 }) {
   const [open, setOpen] = useState(false);
-  // Set when the popover closes because focus is going somewhere on purpose.
   const handingOff = useRef(false);
 
   if (status === "error") {
@@ -894,14 +798,10 @@ function SaveIndicator({
 
   const words = (
     <>
-      {/* A long client name gives way before the time does. */}
       <span aria-live="polite" className="min-w-0 max-w-[8rem] truncate sm:max-w-[14rem]">
         {text}
         {edit && summary && <span className="sr-only">: {summary}</span>}
       </span>
-      {/* On a phone the top bar is too narrow for both, and the page name needs the room
-          more than the time does: there it reads "Claude edited" (the list has the time).
-          A real space inside, so the two read as words, not "edited4m ago". */}
       {edit && (
         <span className="hidden shrink-0 sm:inline">
           {" "}
@@ -929,7 +829,6 @@ function SaveIndicator({
       await onReviewed();
       handingOff.current = true;
       setOpen(false);
-      // The status stops being a button: put focus back in the page, where it was going.
       document.querySelector<HTMLElement>(".notes-editor")?.focus({ preventScroll: true });
     } catch {
       toast.error("Couldn't mark the changes as reviewed. Try again.", { id: "notes-review" });
@@ -994,13 +893,11 @@ function SaveIndicator({
   );
 }
 
-/** "4m ago", kept current while it's on screen; the exact time on hover. */
 function EditedAgo({ at }: { at: string }) {
   const [now, setNow] = useState(() => new Date());
   useEffect(() => {
     const tick = () => setNow(new Date());
     const timer = setInterval(tick, 30_000);
-    // A laptop waking from sleep shows the right time at once.
     document.addEventListener("visibilitychange", tick);
     return () => {
       clearInterval(timer);

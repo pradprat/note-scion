@@ -2,14 +2,12 @@ import type { Metadata, Viewport } from "next";
 import { DM_Mono, Instrument_Sans } from "next/font/google";
 import "./globals.css";
 
-// Prose face: a quiet grotesque with variable weight.
 const instrumentSans = Instrument_Sans({
   subsets: ["latin"],
   variable: "--font-instrument-sans",
   display: "swap",
 });
 
-// Inline code and code blocks in the editor.
 const dmMono = DM_Mono({
   weight: ["400", "500"],
   subsets: ["latin"],
@@ -17,7 +15,6 @@ const dmMono = DM_Mono({
   display: "swap",
 });
 
-// A private workspace: never indexed.
 export const metadata: Metadata = {
   title: { default: "Notes", template: "Notes | %s" },
   robots: { index: false, follow: false, googleBot: { index: false, follow: false } },

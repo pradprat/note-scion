@@ -5,14 +5,8 @@ import { ImageOff } from "lucide-react";
 import { NodeViewWrapper, ReactNodeViewRenderer, type ReactNodeViewProps } from "@tiptap/react";
 import { NoteImage } from "@/lib/image";
 
-/** The words an image gets when nobody described it: not worth showing as a caption. */
 const PLACEHOLDER_ALT = new Set(["", "Pasted image", "Image"]);
 
-/**
- * A picture as the editor shows it: it holds its room (from the saved width and height)
- * until the file arrives, says so when the file can't be loaded, and carries a caption you
- * can type under it. The caption is the picture's description, so Claude reads it too.
- */
 function ImageView({ node, selected, editor, getPos, updateAttributes }: ReactNodeViewProps) {
   const { src, alt, width, height } = node.attrs as { src: string; alt: string; width: number | null; height: number | null };
   const [state, setState] = useState<"loading" | "ready" | "failed">("loading");
@@ -32,14 +26,12 @@ function ImageView({ node, selected, editor, getPos, updateAttributes }: ReactNo
             <span>This image couldn&apos;t be loaded</span>
           </div>
         ) : (
-          // eslint-disable-next-line @next/next/no-img-element -- stored by the app, sized by its own attributes
+          // eslint-disable-next-line @next/next/no-img-element
           <img
             src={src}
             alt={alt}
             width={width ?? undefined}
             height={height ?? undefined}
-            // A long page fetches only the pictures near the screen; the saved size
-            // already holds their room, so nothing jumps when they arrive.
             loading="lazy"
             decoding="async"
             draggable={false}
@@ -59,7 +51,6 @@ function ImageView({ node, selected, editor, getPos, updateAttributes }: ReactNo
           maxLength={300}
           onChange={(event) => updateAttributes({ alt: event.target.value })}
           onKeyDown={(event) => {
-            // Enter or Escape goes back to the text after the picture.
             if (event.key !== "Enter" && event.key !== "Escape") return;
             event.preventDefault();
             const pos = getPos();
@@ -73,7 +64,6 @@ function ImageView({ node, selected, editor, getPos, updateAttributes }: ReactNo
 
 export const ImageBlock = NoteImage.extend({
   addNodeView() {
-    // The caption field is the block's own: typing in it must not reach ProseMirror.
     return ReactNodeViewRenderer(ImageView, { stopEvent: ({ event }) => (event.target as HTMLElement).tagName === "INPUT" });
   },
 });

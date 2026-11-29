@@ -4,14 +4,9 @@ import { claimImageUpload } from "@/lib/db";
 import { IMAGE_TYPES, MAX_IMAGE_BYTES, sniffImageType } from "@/lib/images";
 import { hashToken } from "@/lib/oauth";
 
-// POST /api/images/upload/<token> — adds a picture to a page through a one-time link from the
-// MCP tool start_image_upload. The body is the file itself (curl --data-binary @file). No
-// session or bearer token: the link is the permission, and it works once, for one page.
-
 export const dynamic = "force-dynamic";
 export const maxDuration = 30;
 
-/** What randomToken() makes: 32 random bytes as base64url. Anything else can't be a link. */
 const TOKEN = /^[A-Za-z0-9_-]{43}$/;
 
 const fail = (error: string, status: number) => NextResponse.json({ error }, { status });
@@ -28,7 +23,6 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
   if (!bytes.byteLength) return fail(`No image in the request. ${HOW}`, 400);
   if (bytes.byteLength > MAX_IMAGE_BYTES) return fail(`That image is too large (the most is ${MAX_IMAGE_BYTES / 1_000_000} MB).`, 413);
 
-  // Checked before the link is used up, so a wrong file can be fixed and sent again.
   const type = sniffImageType(bytes);
   if (!type) {
     const kinds = IMAGE_TYPES.map((t) => t.slice(6).toUpperCase()).join(", ");

@@ -3,9 +3,6 @@ import { NextResponse, type NextRequest } from "next/server";
 import { isSameOrigin, safeNext } from "@/lib/origin";
 import { createSessionValue, SESSION_COOKIE, SESSION_MAX_AGE } from "@/lib/session";
 
-// POST /session — log in. A plain form post, so it works with or without
-// JavaScript (see the note in ../actions.ts on why this is not a server action).
-
 function sha256(value: string): Buffer {
   return createHash("sha256").update(value).digest();
 }
@@ -29,11 +26,9 @@ export async function POST(request: NextRequest) {
   }
 
   const password = form.get("password");
-  // Hash both sides so the comparison is constant-time regardless of length.
   const ok =
     typeof password === "string" && timingSafeEqual(sha256(password), sha256(expected));
   if (!ok) {
-    // Blunts online guessing without needing a store for attempt counts.
     await new Promise((resolve) => setTimeout(resolve, 800));
     return backToLogin(request, next, "password");
   }

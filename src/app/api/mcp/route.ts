@@ -36,27 +36,15 @@ import {
 import { IMAGE_UPLOAD_PATH, imageIdOf, MAX_IMAGE_BYTES, sniffImageType } from "@/lib/images";
 import type { NoteNode, NotePatch } from "@/lib/types";
 
-// Remote MCP server for the workspace (Streamable HTTP, stateless).
-// Every request must carry a bearer token: an OAuth access token or NOTES_MCP_TOKEN.
-
 export const dynamic = "force-dynamic";
-/** A call here is a few database reads. Fail in 30 s, not the platform default of 300 s, if one ever hangs. */
 export const maxDuration = 30;
 
 const MAX_TITLE = 500;
-/** How a title holds a date, as the app shows it (see src/lib/title-dates.ts). */
 const TITLE_DATES = "A date in it is written @YYYY-MM-DD and reads as Today, Yesterday or Tomorrow, or in full, as in a page body: a daily page can be titled @2026-11-12.";
 const MAX_ICON = 16;
-/** The most an image sent over MCP may weigh once decoded (its base64 must fit a 4.5 MB request). */
 const MAX_MCP_IMAGE_BYTES = 3_000_000;
 const MAX_MARKDOWN = 500_000;
 
-/**
- * Accepts either an OAuth access token issued for this endpoint (claude.ai and other
- * OAuth clients) or the static NOTES_MCP_TOKEN (Claude Code configured by hand), and
- * says who is writing: the OAuth client by its registered name, or no name for the
- * static token. Null when the request isn't allowed in.
- */
 async function authorized(request: Request): Promise<Writer | null> {
   const header = request.headers.get("authorization") ?? "";
   const token = header.startsWith("Bearer ") ? header.slice(7).trim() : "";
@@ -121,10 +109,6 @@ const markdownInput = (what: string) =>
       `${what} as Markdown. Supported: # to ### headings, paragraphs, **bold**, *italic*, ~~strike~~, \`code\`, [links](url), - bullets, 1. numbered lists, - [ ] / - [x] to-dos (nestable), > quotes, \`\`\` code blocks and --- dividers. A toggle (a line that hides the blocks inside it) is HTML: \`<details open><summary>Title</summary>\`, a blank line, the blocks inside as Markdown, a blank line, then \`</details>\`. Leave out \`open\` for a toggle that starts closed. Starting the summary with \`# \`, \`## \` or \`### \` makes a toggle heading, as in \`<summary>## Title</summary>\`; otherwise it is plain. Toggles nest. A database (rows with typed properties, shown in the app as a table or a board) is a fenced block with the info string \`note-database\` holding JSON, as in the page you read: { "title": "Tasks", "properties": [{ "name": "Name", "type": "title" }, { "name": "Status", "type": "status", "options": [{ "name": "Not started", "group": "todo" }, { "name": "Done", "group": "done" }] }], "rows": [{ "id": "r1", "cells": { "Name": "Write the spec", "Status": "Not started" } }], "views": { "active": "board", "groupBy": "Status" } }. Property types are title (exactly one, first), text, select, status (option groups: todo, doing, done), date (YYYY-MM-DD), checkbox (true) and number. A row's cells map a property name to its value; leave a cell out to leave it empty; a select or status value that is not an option yet becomes one. Row ids are optional on new rows. A picture on the page is a line that is only an image, like ![description](/api/images/<id>); read_image shows it and add_image adds one, and keep those lines exactly as read. Never remove or rewrite a database block unless asked to: change a row, a property or an option by editing that part of the JSON and keeping the rest exactly as read.`
     );
 
-/**
- * `origin` is this site as the request saw it, for the page links in tool replies;
- * `writer` is the client calling, recorded on the pages it edits.
- */
 function buildServer(origin: string, writer: Writer): McpServer {
   const pageUrl = (id: string) => `${origin}/${id}`;
   const server = new McpServer({ name: "note-scion", version: "1.0.0" });
@@ -232,12 +216,9 @@ function buildServer(origin: string, writer: Writer): McpServer {
       annotations: { destructiveHint: true },
     },
     async ({ id, title, icon, markdown, mode }) => {
-      // An append writes back what it read, so it only lands on the version it read: a save
-      // made in between (the owner's, in the app) makes it read again rather than be lost.
-      // Replace is an explicit overwrite and sends no version.
       const append = mode === "append" && markdown !== undefined;
       for (let attempt = 1; attempt <= APPEND_ATTEMPTS; attempt++) {
-        const page = await loadPage(id); // read-modify-write: never from the cache
+        const page = await loadPage(id);
         if (!page) return fail(`No page with id ${id}.`);
         const patch: NotePatch = {};
         if (title !== undefined) patch.title = title;
@@ -385,20 +366,16 @@ function buildServer(origin: string, writer: Writer): McpServer {
 async function handle(request: Request): Promise<Response> {
   const writer = await authorized(request);
   if (!writer) {
-    // Points OAuth clients at the discovery document (RFC 9728 / MCP auth spec).
     const metadata = `${issuerFor(request)}/.well-known/oauth-protected-resource${MCP_PATH}`;
     return json({ error: "invalid_token", error_description: "Missing or invalid access token" }, 401, {
       "www-authenticate": `Bearer resource_metadata="${metadata}", scope="${SCOPE}"`,
     });
   }
-  // A stateless server has no notification stream to offer, and an open GET would hold
-  // this function until Vercel's 300 s timeout. The spec allows 405 for that.
   if (request.method === "GET") {
     return json({ error: "method_not_allowed", error_description: "This server has no GET stream" }, 405, {
       allow: "POST, DELETE, OPTIONS",
     });
   }
-  // Stateless: a fresh server and transport per request, no session ids.
   const server = buildServer(issuerFor(request), writer);
   const transport = new WebStandardStreamableHTTPServerTransport({
     sessionIdGenerator: undefined,
