@@ -6,7 +6,7 @@ import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover
 import { cn } from "@/lib/utils";
 import { dateLabel as relativeLabel, parseISODate } from "@/lib/dates";
 import { isOptionType, parseNumberInput, type CellValue, type DbProperty, type StatusGroup } from "@/lib/database-model";
-import { openDatePicker } from "../date-picker";
+import { openDatePicker } from "../open-date-picker";
 
 /** A text field that sits in a cell: no box until it has focus. 16px on a phone, so iOS doesn't zoom. */
 export const CELL_INPUT =
