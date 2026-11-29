@@ -8,6 +8,7 @@ import { Check, LinkIcon, SmilePlus } from "lucide-react";
 import { toast } from "@/lib/toast";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import {
   Breadcrumb,
   BreadcrumbItem,
@@ -27,6 +28,7 @@ import TopBar from "./top-bar";
 import TitleEditor, { type TitleEditorHandle } from "./title-editor";
 import TitleText, { useTitle } from "./title-text";
 import { applyRemoteContent } from "./remote-content";
+import { goToChange, setChangesBase, useClaudeChanges, type ClaudeChange } from "./claude-changes";
 
 type SaveStatus = "saved" | "unsaved" | "saving" | "error" | "conflict" | "missing";
 
@@ -177,6 +179,12 @@ function useAutosave(page: NotePage, applyRemote: (page: NotePage) => void) {
 
   const keepMine = useCallback(() => flush(true), [flush]);
 
+  /** The owner has looked over the changes: stop marking them, here and in storage. */
+  const markReviewed = useCallback(async () => {
+    await backend.markReviewed(page.id);
+    setMcpEdit((edit) => edit && { ...edit, base: null });
+  }, [backend, page.id]);
+
   useEffect(() => {
     const onHide = () => {
       if (document.visibilityState === "hidden") void flush();
@@ -196,7 +204,7 @@ function useAutosave(page: NotePage, applyRemote: (page: NotePage) => void) {
     };
   }, [flush]);
 
-  return { status, mcpEdit, schedule, flush, loadLatest, keepMine, hold };
+  return { status, mcpEdit, schedule, flush, loadLatest, keepMine, markReviewed, hold };
 }
 
 /** `after` sits in the page column under the last block, outside the editable text. */
@@ -208,6 +216,8 @@ export default function PageView({ page, after }: { page: NotePage; after?: Reac
   const [icon, setIcon] = useState(page.icon);
   const [pickerOpen, setPickerOpen] = useState(false);
   const editorRef = useRef<Editor | null>(null);
+  // Also kept as state, for what has to follow the editor once it exists (the marks).
+  const [editor, setEditor] = useState<Editor | null>(null);
   const titleRef = useRef<TitleEditorHandle>(null);
 
   const applyRemote = useCallback(
@@ -221,7 +231,25 @@ export default function PageView({ page, after }: { page: NotePage; after?: Reac
     [patchNode]
   );
 
-  const { status, mcpEdit, schedule, flush, loadLatest, keepMine, hold } = useAutosave(page, applyRemote);
+  const { status, mcpEdit, schedule, flush, loadLatest, keepMine, markReviewed, hold } = useAutosave(page, applyRemote);
+
+  // Mark what Claude changed since the owner's last save. The new body is in the editor
+  // by now (applyRemote runs before this renders), so it's measured against the right copy.
+  const base = mcpEdit?.base ?? null;
+  useEffect(() => {
+    if (!editor) return;
+    setChangesBase(editor, base ? (base.content ?? { type: "doc", content: [] }) : null);
+  }, [editor, base]);
+  const { changes, summary } = useClaudeChanges(editor);
+  const review = base
+    ? [
+        ...(base.title !== title ? [{ text: `Renamed from “${base.title || "Untitled"}”`, at: null }] : []),
+        ...(base.icon !== icon
+          ? [{ text: base.icon ? (icon ? "Changed the icon" : "Removed the icon") : "Added an icon", at: null }]
+          : []),
+        ...changes,
+      ]
+    : [];
 
   const ancestors = ancestorsOf(page.id);
 
@@ -249,8 +277,9 @@ export default function PageView({ page, after }: { page: NotePage; after?: Reac
   };
 
   const onEditorChange = useCallback((content: JSONContent) => schedule({ content }), [schedule]);
-  const onEditorReady = useCallback((editor: Editor) => {
-    editorRef.current = editor;
+  const onEditorReady = useCallback((ready: Editor) => {
+    editorRef.current = ready;
+    setEditor(ready);
   }, []);
 
   /** "/page" in the body: a new page inside this one. */
@@ -302,7 +331,15 @@ export default function PageView({ page, after }: { page: NotePage; after?: Reac
       <TopBar
         end={
           <>
-            <SaveIndicator status={status} mcpEdit={mcpEdit} onRetry={() => void flush()} />
+            <SaveIndicator
+              status={status}
+              mcpEdit={mcpEdit}
+              changes={review}
+              summary={summary}
+              onGo={(at) => editorRef.current && goToChange(editorRef.current, at)}
+              onReviewed={markReviewed}
+              onRetry={() => void flush()}
+            />
             <CopyLinkButton id={page.id} />
           </>
         }
@@ -562,21 +599,38 @@ function CopyLinkButton({ id }: { id: string }) {
   );
 }
 
+type ReviewItem = { text: string; at: number | null } | ClaudeChange;
+
 /**
  * Where the page stands: "Saved", "Saving…", "Editing", or, when an MCP client made the
  * last edit, who and when ("Claude Code edited 4m ago"), in words and in the same quiet
  * style. Only the words sit in the live region, which stays mounted, so a screen reader
  * hears "Claude Code edited" once as the edit arrives, not again as the time counts up.
+ *
+ * While the changes since the owner's last save are known, the status opens a list of
+ * them in words; each one goes to its block, and "Mark as reviewed" clears the marks.
  */
 function SaveIndicator({
   status,
   mcpEdit,
+  changes,
+  summary,
+  onGo,
+  onReviewed,
   onRetry,
 }: {
   status: SaveStatus;
   mcpEdit: McpEdit | null;
+  changes: ReviewItem[];
+  summary: string;
+  onGo: (at: number) => void;
+  onReviewed: () => Promise<void>;
   onRetry: () => void;
 }) {
+  const [open, setOpen] = useState(false);
+  // Set when the popover closes because focus is going somewhere on purpose.
+  const handingOff = useRef(false);
+
   if (status === "error") {
     return (
       <Button variant="link" size="sm" onClick={onRetry} className="h-auto shrink-0 p-0 text-xs text-destructive">
@@ -585,6 +639,7 @@ function SaveIndicator({
     );
   }
   const edit = status === "saved" ? mcpEdit : null;
+  const who = edit ? (edit.client ?? "An MCP app") : null;
   const text = edit
     ? edit.client
       ? `${edit.client} edited`
@@ -596,27 +651,106 @@ function SaveIndicator({
         : status === "unsaved"
           ? "Editing"
           : "Not saved";
-  return (
-    <span
-      className={cn(
-        "flex min-w-0 items-baseline gap-1 text-xs text-muted-foreground",
-        (status === "conflict" || status === "missing") && "text-destructive"
-      )}
-    >
+
+  const words = (
+    <>
       {/* A long client name gives way before the time does. */}
       <span aria-live="polite" className="min-w-0 max-w-[8rem] truncate sm:max-w-[14rem]">
         {text}
+        {edit && summary && <span className="sr-only">: {summary}</span>}
       </span>
       {/* On a phone the top bar is too narrow for both, and the page name needs the room
-          more than the time does: there it reads "Claude edited". A real space inside, so
-          the two read as words, not "edited4m ago". */}
+          more than the time does: there it reads "Claude edited" (the list has the time).
+          A real space inside, so the two read as words, not "edited4m ago". */}
       {edit && (
         <span className="hidden shrink-0 sm:inline">
           {" "}
           <EditedAgo at={edit.at} />
         </span>
       )}
-    </span>
+    </>
+  );
+
+  const quiet = cn(
+    "flex min-w-0 items-baseline gap-1 text-xs text-muted-foreground",
+    (status === "conflict" || status === "missing") && "text-destructive"
+  );
+
+  if (!edit || !changes.length) return <span className={quiet}>{words}</span>;
+
+  const go = (at: number) => {
+    handingOff.current = true;
+    setOpen(false);
+    onGo(at);
+  };
+
+  const reviewed = async () => {
+    try {
+      await onReviewed();
+      handingOff.current = true;
+      setOpen(false);
+      // The status stops being a button: put focus back in the page, where it was going.
+      document.querySelector<HTMLElement>(".notes-editor")?.focus({ preventScroll: true });
+    } catch {
+      toast.error("Couldn't mark the changes as reviewed. Try again.", { id: "notes-review" });
+    }
+  };
+
+  return (
+    <Popover open={open} onOpenChange={setOpen}>
+      <PopoverTrigger
+        className={cn(
+          quiet,
+          "-mx-1.5 rounded px-1.5 py-1 underline decoration-dotted decoration-from-font underline-offset-[3px] transition-colors duration-[120ms] hover:bg-accent hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring data-[state=open]:bg-accent data-[state=open]:text-foreground [@media(pointer:coarse)]:py-2.5"
+        )}
+      >
+        {words}
+      </PopoverTrigger>
+      <PopoverContent
+        align="end"
+        className="w-[min(22rem,calc(100vw-2rem))] p-1"
+        onCloseAutoFocus={(event) => {
+          if (!handingOff.current) return;
+          handingOff.current = false;
+          event.preventDefault();
+        }}
+      >
+        <p className="px-2 pb-1.5 pt-2 text-sm">
+          <span className="font-medium">{who} edited this page</span>{" "}
+          <span className="text-muted-foreground">
+            <EditedAgo at={edit.at} />
+          </span>
+        </p>
+        <p className="px-2 pb-2 text-xs text-muted-foreground">Since you last saved it. Changed blocks are marked in the margin.</p>
+        <ul className="max-h-[50vh] overflow-y-auto">
+          {changes.map((change, index) => (
+            <li key={index}>
+              {change.at === null ? (
+                <p className="px-2 py-1.5 text-sm">{change.text}</p>
+              ) : (
+                <button
+                  type="button"
+                  onClick={() => go(change.at as number)}
+                  className="w-full rounded px-2 py-1.5 text-left text-sm transition-colors duration-[120ms] hover:bg-accent focus-visible:bg-accent focus-visible:outline-none [@media(pointer:coarse)]:py-2.5"
+                >
+                  {change.text}
+                </button>
+              )}
+            </li>
+          ))}
+        </ul>
+        <div className="mt-1 border-t px-1 pt-1">
+          <Button
+            variant="ghost"
+            size="sm"
+            onClick={() => void reviewed()}
+            className="w-full justify-start px-1 [@media(pointer:coarse)]:h-10"
+          >
+            Mark as reviewed
+          </Button>
+        </div>
+      </PopoverContent>
+    </Popover>
   );
 }
 

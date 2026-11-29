@@ -8,6 +8,15 @@ All notable changes to note-scion are listed here. The format follows
 
 ### Added
 
+- You can see what Claude changed on a page. Blocks Claude added or changed since you
+  last saved the page get a quiet slate rule in the left margin, and the save status
+  ("Claude Code edited 4m ago") opens a list of the changes in words: "Added a to-do at
+  the end: “Book the cabin”", "Changed 2 paragraphs", "Renamed from “Plan”". Each one
+  takes you to its block. "Mark as reviewed" clears the marks, and so does your next edit
+  to the page. This works for edits made while the page was closed too: the first MCP
+  edit after your last save keeps the page as it was in a new `mcp_base` column (the
+  build adds it). A screen reader hears a short summary with the status.
+
 - The sidebar resizes. Drag its right edge to anywhere from 208 to 480px wide, and
   double-click the edge to go back to 256px. From the keyboard, focus the edge and use
   the arrow keys, Home and End, or Enter to reset. The width is kept in a

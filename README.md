@@ -70,9 +70,11 @@ see one arrive.
 
 - **MCP server** with nine tools: list, search, read, create, update, move and delete
   pages, and read or add a picture. Page bodies go in and out as Markdown.
-- **You can see who edited a page last**: after Claude changes a page, its save status
-  reads "Claude edited 4m ago" (or "Claude Code", or whichever app it was) until you
-  edit it again.
+- **You can see what Claude changed**: after Claude changes a page, its save status reads
+  "Claude edited 4m ago" (or "Claude Code", or whichever app it was), and a quiet rule in
+  the margin marks the blocks it added or changed since you last saved. Click the status
+  for the changes in words, each one a link to its block, and "Mark as reviewed" when
+  you've looked them over. Your next edit to the page clears them too.
 - **OAuth 2.1** with dynamic client registration, PKCE and rotating refresh tokens, so
   claude.ai connects with nothing but a URL. **Connected apps** lists and revokes access.
 

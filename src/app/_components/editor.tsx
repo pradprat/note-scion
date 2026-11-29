@@ -6,6 +6,7 @@ import type { Node as PMNode } from "@tiptap/pm/model";
 import { EditorContent, useEditor, useEditorState, type Editor, type JSONContent } from "@tiptap/react";
 import { BubbleMenu } from "@tiptap/react/menus";
 import { Placeholder } from "@tiptap/extensions";
+import { ClaudeChanges, ClaudeMarks } from "./claude-changes";
 import { DragHandle } from "@tiptap/extension-drag-handle-react";
 import type { NestedOptions } from "@tiptap/extension-drag-handle";
 import { Selection, TextSelection } from "@tiptap/pm/state";
@@ -176,6 +177,7 @@ export default function NoteEditor({
       }),
       SlashCommand,
       DateCommand,
+      ClaudeChanges,
     ],
     content: content ?? "",
     editorProps: {
@@ -234,6 +236,7 @@ export default function NoteEditor({
       <BlockHandle editor={editor} />
       <FormatMenu editor={editor} />
       <TableMenu editor={editor} />
+      <ClaudeMarks editor={editor} />
       <EditorContent editor={editor} />
     </div>
   );

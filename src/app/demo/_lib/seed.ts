@@ -228,7 +228,7 @@ Claude can list, search and read your pages as Markdown, create pages (inside ot
 - "What's on my reading list?"
 - "Turn these meeting notes into a page under Projects, with to-dos for each owner."
 
-When Claude changes a page you have open, the new text appears in place, and the status at the top of the page says which app made the edit and when. If you were typing at that moment, you choose which version to keep, so nothing is silently overwritten.
+When Claude changes a page you have open, the new text appears in place, and the status at the top of the page says which app made the edit and when. A line in the margin marks each block it added or changed; click the status to see the changes in words, and mark them as reviewed. If you were typing at that moment, you choose which version to keep, so nothing is silently overwritten.
 `
     ),
     page(

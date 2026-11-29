@@ -7,6 +7,7 @@ import {
   emptyTrash,
   isPageId,
   loadPage,
+  markReviewed,
   MoveError,
   movePage,
   restorePage,
@@ -87,6 +88,13 @@ export async function updatePageAction(
     clean.content = patch.content;
   }
   return updatePage(id, clean, "owner", baseUpdatedAt);
+}
+
+/** The owner has reviewed what Claude changed on a page: stop marking it. */
+export async function markReviewedAction(id: string): Promise<void> {
+  await requireSession();
+  if (!isPageId(id)) throw new Error("Invalid page");
+  await markReviewed(id);
 }
 
 /** Sends a page and its sub-pages to the trash. */

@@ -194,8 +194,9 @@ any block, `@` dates set as quiet grey words, and sub-page links one text line t
 - Instrument Sans for everything, with DM Mono only for code and key hints.
 - Flat resting surfaces. Only things that float get a shadow.
 - Gently rounded corners (4–8px). Nothing is pill-shaped except the spinner.
-- Claude's edits look exactly like the owner's. Only the save status says who made the
-  last edit, in words.
+- Claude's edits look exactly like the owner's. The save status says who made the last
+  edit, in words, and a quiet rule in the margin marks the blocks it changed until the
+  owner has looked them over.
 - Keyboard hints are shown wherever there's a pointer to read them, and hidden on touch.
 
 ## Colors
@@ -386,13 +387,28 @@ Precise and plain: shadcn's button at exact sizes, with no custom shapes.
   the exact time on hover, until the owner edits again. A long client name truncates
   before the time does. Below 640px the time is left out ("Claude Code edited"), so the
   page name keeps its room. Only the words are in the live region, so a screen reader
-  hears them once when the edit arrives, not every minute as the time counts up.
+  hears them once when the edit arrives, not every minute as the time counts up, with a
+  short summary of the changes ("Claude Code edited: added 1 to-do").
+- **Claude's changes:** while the page holds changes an MCP client made since the owner
+  last saved it, the save status is a quiet button (dotted underline, Frost Paper fill on
+  hover). It opens a Float popover, right-aligned: "Claude Code edited this page 4m ago"
+  in 14px, a 12px muted line, then the changes in words ("Added a to-do at the end:
+  “Book the cabin”", "Changed 2 paragraphs", "Renamed from “Plan”"). Each change is a row
+  that closes the popover, puts the cursor in that block and scrolls it to the middle of
+  the screen. "Mark as reviewed" at the foot clears the marks and sends focus back to the
+  page. The owner's own next save clears them too.
+- **Change marks:** a 2px Slate Pencil rule (Lifted Pencil in dark mode) in the left
+  margin beside each block Claude added or changed, 32px from the text where there's a
+  grip to clear and 14px on phones. Blocks that touch share one rule. It fades in over
+  240ms (none with reduced motion), holds no fill or color, and isn't clickable. List
+  items are marked one by one; removed blocks are only listed in words.
 - **Mobile:** the sidebar becomes a 288px sheet opened from the top bar.
 
 ### Named Rules
 **The Authorship in Words Rule.** Who changed a page is said in plain words where the
 save status lives: never as a badge, color, avatar, icon or AI styling, and never as a
-notification.
+notification. The one mark on the page itself is the change rule in the margin, a single
+slate line beside the changed blocks, there only until the owner has reviewed them.
 
 ### Menus (slash menu, quick switcher)
 - **Slash menu:** a 256px Float panel with 4px padding and a 320px maximum height. Each
@@ -500,7 +516,8 @@ The page is the product, and its details are the system's distinctive work.
 ### Don't:
 - **Don't** style anything Claude does with sparkles, gradients, glows, "magic" purples
   or AI badges. Claude's edits and pages look exactly like the owner's. Who made the last
-  edit is said in words in the save status (the Authorship in Words Rule).
+  edit is said in words in the save status, and what changed is a slate rule in the
+  margin until reviewed (the Authorship in Words Rule).
 - **Don't** add heavy chrome around the page: no cards inside cards, banners, thick
   borders or floating toolbars. Chrome stays in the sidebar and the 48px top bar, and the
   page stays bare.

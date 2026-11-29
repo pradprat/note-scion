@@ -26,6 +26,7 @@ export interface FakeRow {
   deleted_at: Date | null;
   mcp_editor: string | null;
   mcp_edited_at: Date | null;
+  mcp_base: unknown;
 }
 
 export interface FakeImage {
@@ -129,10 +130,21 @@ function createFakeDb(): FakeDb {
     ],
     // loadPage
     [
-      /^select id, parent_id, title, icon, position, content, updated_at, mcp_editor, mcp_edited_at from notes_pages where id = \$1 and deleted_at is null$/,
+      /^select id, parent_id, title, icon, position, content, updated_at, mcp_editor, mcp_edited_at, mcp_base from notes_pages where id = \$1 and deleted_at is null$/,
       ([id]) => {
         const row = liveById(id);
-        return row ? [{ ...node(row), content: row.content, updated_at: row.updated_at, mcp_editor: row.mcp_editor, mcp_edited_at: row.mcp_edited_at }] : [];
+        return row
+          ? [
+              {
+                ...node(row),
+                content: row.content,
+                updated_at: row.updated_at,
+                mcp_editor: row.mcp_editor,
+                mcp_edited_at: row.mcp_edited_at,
+                mcp_base: row.mcp_base,
+              },
+            ]
+          : [];
       },
     ],
     // createPage: the same parent id fills four slots
@@ -154,6 +166,7 @@ function createFakeDb(): FakeDb {
           deleted_at: null,
           mcp_editor: null,
           mcp_edited_at: null,
+          mcp_base: null,
         };
         db.pages.push(row);
         return [node(row)];
@@ -168,14 +181,16 @@ function createFakeDb(): FakeDb {
       },
     ],
     [/^select 1 from notes_pages where id = \$1 and deleted_at is null$/, ([id]) => (liveById(id) ? [{ "?column?": 1 }] : [])],
-    // updatePage: [hasTitle, title, hasIcon, icon, hasContent, content json, mcp client, isMcp, id, expected, expected]
+    // updatePage: [hasTitle, title, hasIcon, icon, hasContent, content json, mcp client, isMcp, isMcp, id, expected, expected]
     [
       /^update notes_pages set title = case when \$1::boolean .* returning updated_at$/,
-      ([hasTitle, title, hasIcon, icon, hasContent, contentJson, client, isMcp, id, expected]) => {
+      ([hasTitle, title, hasIcon, icon, hasContent, contentJson, client, isMcp, , id, expected]) => {
         const row = liveById(id);
         if (!row) return [];
         // The real statement compares at millisecond precision, as ISO strings carry.
         if (expected !== null && row.updated_at.getTime() !== new Date(expected as string).getTime()) return [];
+        // Kept from the row as it was, before this edit; the owner's save clears it.
+        row.mcp_base = isMcp ? (row.mcp_base ?? { title: row.title, icon: row.icon, content: row.content }) : null;
         if (hasTitle) row.title = title as string;
         if (hasIcon) row.icon = icon as string | null;
         if (hasContent) row.content = JSON.parse(contentJson as string);
@@ -183,6 +198,15 @@ function createFakeDb(): FakeDb {
         row.mcp_edited_at = isMcp ? now() : null;
         row.updated_at = now();
         return [{ updated_at: row.updated_at }];
+      },
+    ],
+    // markReviewed
+    [
+      /^update notes_pages set mcp_base = null where id = \$1 and mcp_base is not null$/,
+      ([id]) => {
+        const row = liveById(id);
+        if (row) row.mcp_base = null;
+        return [];
       },
     ],
     // movePage: cycle and target checks
