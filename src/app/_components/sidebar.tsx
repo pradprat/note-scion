@@ -4,9 +4,13 @@ import { createContext, useContext, useEffect, useRef, useState } from "react";
 import Link, { useLinkStatus } from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import {
+  ArrowDown,
+  ArrowUp,
   ChevronRight,
   Ellipsis,
   FileText,
+  IndentDecrease,
+  IndentIncrease,
   Loader2,
   LogOut,
   PanelLeftClose,
@@ -208,7 +212,7 @@ export default function NotesSidebar() {
                 <Search />
                 <span className="flex-1">Search</span>
                 {modKey && (
-                  <kbd className="pointer-events-none rounded border bg-background px-1.5 font-mono text-[0.6875rem] font-medium leading-4 text-muted-foreground [@media(hover:none)]:hidden">
+                  <kbd className="pointer-events-none rounded border bg-background px-1.5 font-mono text-[0.625rem] font-medium uppercase leading-4 tracking-[0.025em] text-muted-foreground [@media(hover:none)]:hidden">
                     {modKey} K
                   </kbd>
                 )}
@@ -290,7 +294,7 @@ function DemoMenu() {
         {confirming ? (
           // The question gets its own line: beside two buttons it wrapped in the 256px rail.
           <div className="px-2 py-1 text-sm">
-            <p className="mb-1.5 text-sidebar-foreground/70">Erase your changes?</p>
+            <p className="mb-1.5 text-sidebar-foreground/80">Erase your changes?</p>
             <div className="flex justify-end gap-1">
               <Button variant="ghost" size="sm" onClick={() => setConfirming(false)} className={cn("h-7 px-2", COARSE_ROW)}>
                 Cancel
@@ -327,9 +331,15 @@ function DemoMenu() {
  * The page tree is one stop in the tab order. Only one row's link (and that row's own
  * buttons) can take Tab; the arrow keys move between rows, as in a file tree.
  */
-const TreeNavContext = createContext<{ tabId: string | null; onFocusRow: (id: string) => void }>({
+const TreeNavContext = createContext<{
+  tabId: string | null;
+  onFocusRow: (id: string) => void;
+  /** The keyboard moves, also offered in a row's touch menu. */
+  move: (id: string, key: MoveKey) => void;
+}>({
   tabId: null,
   onFocusRow: () => {},
+  move: () => {},
 });
 
 type MoveKey = "ArrowUp" | "ArrowDown" | "ArrowLeft" | "ArrowRight";
@@ -492,7 +502,7 @@ function PageList({ roots, onAdd }: { roots: NoteNode[]; onAdd: () => void }) {
           {said}
         </p>
         {roots.length > 0 && (
-          <TreeNavContext.Provider value={{ tabId, onFocusRow: setFocusId }}>
+          <TreeNavContext.Provider value={{ tabId, onFocusRow: setFocusId, move }}>
             <SidebarMenu className="gap-0">
               {roots.map((node) => (
                 <TreeItem key={node.id} node={node} depth={0} />
@@ -505,7 +515,7 @@ function PageList({ roots, onAdd }: { roots: NoteNode[]; onAdd: () => void }) {
       {roots.length > 0 && (
         <SidebarMenu className="mt-0.5">
           <SidebarMenuItem>
-            <SidebarMenuButton onClick={onAdd} className={cn("text-sidebar-foreground/70", COARSE_ROW)}>
+            <SidebarMenuButton onClick={onAdd} className={cn("text-sidebar-foreground/80", COARSE_ROW)}>
               <Plus />
               <span>New page</span>
             </SidebarMenuButton>
@@ -527,7 +537,7 @@ function PageList({ roots, onAdd }: { roots: NoteNode[]; onAdd: () => void }) {
           finish();
         }}
       >
-        {dragId && <span className="text-xs text-muted-foreground">Drop here for the top level</span>}
+        {dragId && <span className="text-xs text-sidebar-foreground/80">Drop here for the top level</span>}
       </div>
     </SidebarContent>
   );
@@ -609,13 +619,25 @@ function RowMenu({
   tabIndex,
   onAdd,
   onTrash,
+  moves,
+  onMove,
 }: {
   title: string;
   tabIndex: number;
   onAdd: () => Promise<unknown>;
   onTrash: () => void;
+  /** The moves this page can make where it is now. */
+  moves: Record<MoveKey, boolean>;
+  onMove: (key: MoveKey) => void;
 }) {
   const [open, setOpen] = useState(false);
+  // Dragging needs a mouse, so on a touch screen these are how a page changes place.
+  const moveItems: [MoveKey, React.ReactNode, string][] = [
+    ["ArrowUp", <ArrowUp key="up" />, "Move up"],
+    ["ArrowDown", <ArrowDown key="down" />, "Move down"],
+    ["ArrowRight", <IndentIncrease key="in" />, "Move into the page above"],
+    ["ArrowLeft", <IndentDecrease key="out" />, "Move out a level"],
+  ];
   return (
     <Popover open={open} onOpenChange={setOpen}>
       <PopoverTrigger asChild>
@@ -640,6 +662,21 @@ function RowMenu({
         >
           <Plus /> Add a page inside
         </button>
+        {moveItems.map(([key, icon, label]) =>
+          moves[key] ? (
+            <button
+              key={key}
+              type="button"
+              className={MENU_ITEM}
+              onClick={() => {
+                setOpen(false);
+                onMove(key);
+              }}
+            >
+              {icon} {label}
+            </button>
+          ) : null
+        )}
         <button
           type="button"
           className={MENU_ITEM}
@@ -711,7 +748,15 @@ function TreeItem({ node, depth }: { node: NoteNode; depth: number }) {
   const title = useTitle(node.title);
   const zone = drop && drop.id === node.id ? drop.zone : null;
   const dragging = dragId === node.id;
-  const { tabId, onFocusRow } = useContext(TreeNavContext);
+  const { tabId, onFocusRow, move } = useContext(TreeNavContext);
+  const siblings = childrenOf(node.parentId);
+  const at = siblings.findIndex((other) => other.id === node.id);
+  const moves: Record<MoveKey, boolean> = {
+    ArrowUp: at > 0,
+    ArrowDown: at >= 0 && at < siblings.length - 1,
+    ArrowRight: at > 0,
+    ArrowLeft: node.parentId !== null,
+  };
   // Out of the tab order unless this is the tree's one stop.
   const tab = node.id === tabId ? 0 : -1;
 
@@ -804,7 +849,14 @@ function TreeItem({ node, depth }: { node: NoteNode; depth: number }) {
           </Button>
           <AddButton label={`Add a page inside ${title}`} onAdd={() => addPage(node.id)} tabIndex={tab} />
         </div>
-        <RowMenu title={title} tabIndex={tab} onAdd={() => addPage(node.id)} onTrash={() => removePage(node.id)} />
+        <RowMenu
+          title={title}
+          tabIndex={tab}
+          onAdd={() => addPage(node.id)}
+          onTrash={() => removePage(node.id)}
+          moves={moves}
+          onMove={(key) => move(node.id, key)}
+        />
       </div>
 
       {hasKids && (

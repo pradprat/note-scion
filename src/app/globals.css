@@ -29,8 +29,12 @@
   --destructive-foreground: 0 0% 100%;
   /* Between #E7EEF5 and #5D6F82, so lines still show against the #E7EEF5 sidebar. */
   --border: 210 28% 87%;
-  --input: 210 28% 87%;
+  /* Text field outlines: Slate Pencil, 5.2:1 on white. A field's edge is the only thing
+     that shows where to type, so it needs 3:1 (WCAG 1.4.11); the hairline doesn't. */
+  --input: 210.8 16.6% 43.7%;
   --ring: 210.8 16.6% 43.7%;
+  /* Behind dialogs: Night Ink, in both modes. */
+  --scrim: 216 18.5% 5.3%;
   --radius: 0.5rem;
   --sidebar-background: 210 41.2% 93.3%;
   --sidebar-foreground: 211.6 18.4% 20.2%;
@@ -69,7 +73,8 @@
     --destructive: 0 84.2% 60.2%;
     --destructive-foreground: 216 18.5% 5.3%;
     --border: 211.6 18.4% 20.2%;
-    --input: 211.6 18.4% 20.2%;
+    /* Slate Pencil again: ~3.8:1 on the page, ~3.3:1 on a popover. */
+    --input: 210.8 16.6% 43.7%;
     --ring: 210.8 16.6% 43.7%;
     --sidebar-background: 212.7 19.3% 11.2%;
     --sidebar-foreground: 210 41.2% 93.3%;
@@ -353,7 +358,7 @@ body {
 
 .notes-editor hr {
   border: 0;
-  border-top: 1px solid hsl(var(--input));
+  border-top: 1px solid hsl(var(--border));
   margin: 1.2em 0;
 }
 
@@ -405,7 +410,7 @@ body {
   opacity: 0;
 }
 .notes-editor .notes-image-frame[data-state="failed"] {
-  border: 1px dashed hsl(var(--input));
+  border: 1px dashed hsl(var(--border));
 }
 .notes-editor .notes-image-failed {
   display: flex;
@@ -435,7 +440,7 @@ body {
   text-align: left;
 }
 .notes-editor .notes-image-caption::placeholder {
-  color: hsl(var(--muted-foreground) / 0.75);
+  color: hsl(var(--muted-foreground));
 }
 .notes-editor .notes-image-caption:focus-visible {
   border-radius: 3px;
@@ -488,7 +493,7 @@ body {
   white-space: nowrap;
   font-weight: 500;
   text-decoration: underline;
-  text-decoration-color: hsl(var(--input));
+  text-decoration-color: hsl(var(--border));
   text-underline-offset: 3px;
 }
 .notes-editor .notes-page-link-row[data-missing] {
@@ -539,15 +544,15 @@ body {
   float: left;
   height: 0;
   pointer-events: none;
-  color: hsl(var(--muted-foreground) / 0.75);
+  color: hsl(var(--muted-foreground));
 }
 .notes-title .ProseMirror-selectednode {
-  outline: 2px solid hsl(var(--input));
+  outline: 2px solid hsl(var(--border));
   border-radius: 4px;
 }
 
 .notes-editor .ProseMirror-selectednode {
-  outline: 2px solid hsl(var(--input));
+  outline: 2px solid hsl(var(--border));
   border-radius: 4px;
 }
 
@@ -737,6 +742,20 @@ body {
 @media (prefers-reduced-motion: reduce) {
   .notes-float-menu > :first-child {
     animation-name: notes-menu-fade;
+  }
+}
+
+/* Dialogs, popovers, tooltips and sheets (tailwindcss-animate) keep their fade under
+   reduced motion but drop the zoom and the slide. */
+@media (prefers-reduced-motion: reduce) {
+  .animate-in,
+  .animate-out {
+    --tw-enter-scale: 1 !important;
+    --tw-enter-translate-x: 0 !important;
+    --tw-enter-translate-y: 0 !important;
+    --tw-exit-scale: 1 !important;
+    --tw-exit-translate-x: 0 !important;
+    --tw-exit-translate-y: 0 !important;
   }
 }
 

@@ -54,6 +54,25 @@ All notable changes to note-scion are listed here. The format follows
 
 ### Fixed
 
+- Screen readers now hear the `/`, `@` and Turn into menus. Focus stays in the text, so
+  the text now points at the open list and at the highlighted item, and "No matching
+  blocks" is read out.
+- Each page has a level-1 heading with its title for screen readers, so jumping by
+  heading lands on it.
+- On a touchscreen, a page's ⋯ menu in the sidebar can move it: up, down, into the page
+  above or out a level, the same moves as Alt Shift and an arrow key. Dragging needs a
+  mouse, so before this a page couldn't change place on a phone.
+- Text fields have a darker outline (Slate Pencil, in both themes), so their edge reads
+  at 3:1 or more. "Untitled", "Empty", the title placeholder and a picture's caption
+  prompt are no longer faded below 4.5:1, and the sidebar's "New page" and its other
+  secondary text are a little darker.
+- A dialog's close cross has a 32px hit area (40px on touch) instead of 16px.
+- With reduced motion turned on, dialogs, popovers, tooltips and the phone sidebar only
+  fade, without the zoom or slide.
+- Pictures further down a page load as you scroll to them instead of all at once.
+- The dialog backdrop is Night Ink instead of pure black, and the sidebar's Ctrl K hint
+  uses the 10px uppercase kbd style like the other key hints.
+
 - Pictures hold their room while they load (a soft placeholder at their saved size), say
   "This image couldn't be loaded" when the file is gone, and take a caption: click a
   picture and type under it. The caption is its description, so Claude reads it too.

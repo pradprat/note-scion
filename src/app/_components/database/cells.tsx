@@ -23,7 +23,7 @@ export function dateLabel(iso: string): string {
   return parseISODate(iso)?.toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" }) ?? iso;
 }
 
-const EMPTY = <span className="text-muted-foreground/75">Empty</span>;
+const EMPTY = <span className="text-muted-foreground">Empty</span>;
 
 /**
  * A field that keeps what is being typed itself and passes every change on, so the caret

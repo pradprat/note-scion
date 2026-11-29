@@ -1,6 +1,6 @@
 "use client";
 
-import { forwardRef, useCallback, useEffect, useImperativeHandle, useRef, useState } from "react";
+import { forwardRef, useCallback, useEffect, useId, useImperativeHandle, useRef, useState } from "react";
 import type { Editor, Range } from "@tiptap/core";
 import type { SuggestionProps } from "@tiptap/suggestion";
 import {
@@ -22,6 +22,7 @@ import {
   type LucideIcon,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { optionId, useOwnedListbox } from "./menu-a11y";
 
 export interface SlashItem {
   title: string;
@@ -201,6 +202,8 @@ export const BlockMenuList = forwardRef<
 >(function BlockMenuList({ items, onPick, label, heading, checked }, ref) {
   const [selected, setSelected] = useState(0);
   const listRef = useRef<HTMLDivElement>(null);
+  const listId = useId();
+  useOwnedListbox(listId, items.length ? selected : null);
 
   useEffect(() => setSelected(0), [items]);
 
@@ -235,7 +238,7 @@ export const BlockMenuList = forwardRef<
 
   if (!items.length) {
     return (
-      <div className="w-64 rounded-md border bg-popover px-3 py-2 text-sm text-muted-foreground shadow-md">
+      <div role="status" className="w-64 rounded-md border bg-popover px-3 py-2 text-sm text-muted-foreground shadow-md">
         No matching blocks
       </div>
     );
@@ -244,6 +247,7 @@ export const BlockMenuList = forwardRef<
   return (
     <div
       ref={listRef}
+      id={listId}
       role="listbox"
       aria-label={label}
       className="max-h-[min(20rem,var(--menu-max-h,20rem))] w-64 overflow-y-auto overscroll-contain rounded-md border bg-popover p-1 text-popover-foreground shadow-md"
@@ -254,6 +258,7 @@ export const BlockMenuList = forwardRef<
         return (
           <button
             key={`${item.title}${item.suffix ?? ""}`}
+            id={optionId(listId, index)}
             type="button"
             role="option"
             aria-selected={index === selected}

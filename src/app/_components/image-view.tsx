@@ -38,6 +38,10 @@ function ImageView({ node, selected, editor, getPos, updateAttributes }: ReactNo
             alt={alt}
             width={width ?? undefined}
             height={height ?? undefined}
+            // A long page fetches only the pictures near the screen; the saved size
+            // already holds their room, so nothing jumps when they arrive.
+            loading="lazy"
+            decoding="async"
             draggable={false}
             onLoad={() => setState("ready")}
             onError={() => setState("failed")}
