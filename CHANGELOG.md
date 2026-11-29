@@ -59,6 +59,12 @@ All notable changes to note-scion are listed here. The format follows
 
 ### Changed
 
+- The MCP tools now tell Claude that page bodies can hold Markdown tables and dates
+  written as `@YYYY-MM-DD`, which the app shows as date chips. Both already worked, but
+  Claude wasn't told about them.
+- The source no longer has code comments. CONTRIBUTING now asks for the reasoning in the
+  commit message and the pull request instead, and the pull request checklist includes
+  `bun run test`.
 - The quick switcher offers the five pages you opened last first, before the rest of the
   tree. The list is kept in this browser only.
 - To-do checkboxes are drawn from the slate colors instead of left to the browser: an
