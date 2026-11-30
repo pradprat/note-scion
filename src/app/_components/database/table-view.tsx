@@ -5,7 +5,8 @@ import { Maximize2, Plus, Trash2 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { addRow, cellOf, deleteRow, setCell, type DatabaseData, type PropertyType } from "@/lib/database-model";
 import { Cell } from "./cells";
-import { AddPropertyMenu, PROPERTY_ICONS, PropertyMenu } from "./property-menu";
+import { HeaderCell } from "./header-cell";
+import { AddPropertyMenu } from "./property-menu";
 import { useStableKeys } from "./stable-keys";
 
 export type Apply = (change: (db: DatabaseData) => DatabaseData) => void;
@@ -49,20 +50,10 @@ export function TableView({ db, apply, openRow }: { db: DatabaseData; apply: App
     <div ref={root} role="table" aria-label={db.title || "Table"} className="overflow-x-auto">
       <div style={{ minWidth: min }}>
         <div role="row" className="grid border-b" style={{ gridTemplateColumns: template }}>
-          {db.properties.map((property, index) => {
-            const Icon = PROPERTY_ICONS[property.type];
+          {db.properties.map((property) => {
             return (
               <div key={keys.keyOf(property.name)} role="columnheader" className="min-w-0">
-                <PropertyMenu property={property} apply={apply} onRenamed={keys.renamed}>
-                  <button
-                    type="button"
-                    className="flex h-8 w-full min-w-0 items-center gap-1.5 rounded px-2 text-left text-xs font-medium text-muted-foreground transition-colors duration-120 hover:bg-accent hover:text-accent-foreground focus-visible:ring-2 focus-visible:ring-ring [@media(pointer:coarse)]:h-10"
-                    aria-label={`${property.name}, ${property.type} property. Edit`}
-                  >
-                    <Icon aria-hidden size={14} className="shrink-0" />
-                    <span className="truncate">{property.name}</span>
-                  </button>
-                </PropertyMenu>
+                <HeaderCell property={property} apply={apply} onRenamed={keys.renamed} />
               </div>
             );
           })}
