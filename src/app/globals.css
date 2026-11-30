@@ -759,3 +759,19 @@ body {
   -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 2.5rem), transparent);
   mask-image: linear-gradient(to right, #000 calc(100% - 2.5rem), transparent);
 }
+
+.notes-database[data-wide] .notes-board > section {
+  width: auto;
+  flex: 1 0 16rem;
+  min-width: 16rem;
+  max-width: 26rem;
+}
+
+.notes-database[data-wide] [role="table"] > div {
+  max-width: calc(var(--db-cols, 4) * 18rem + 2.5rem);
+}
+
+.notes-database[data-wide] [role="table"][data-more-right] {
+  -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 2.5rem), transparent);
+  mask-image: linear-gradient(to right, #000 calc(100% - 2.5rem), transparent);
+}

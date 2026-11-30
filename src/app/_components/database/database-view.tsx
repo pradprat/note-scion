@@ -1,7 +1,7 @@
 "use client";
 
-import { useCallback, useEffect, useId, useMemo, useRef, useState, type KeyboardEvent } from "react";
-import { Pencil } from "lucide-react";
+import { useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent } from "react";
+import { ChevronsLeftRight, ChevronsRightLeft, Pencil } from "lucide-react";
 import { NodeViewWrapper, type ReactNodeViewProps } from "@tiptap/react";
 import { cn } from "@/lib/utils";
 import { toAttrs } from "@/lib/database";
@@ -15,6 +15,7 @@ import {
   setBoardName,
   setTitle,
   setView,
+  setWide,
 } from "@/lib/database-model";
 import { TextCell } from "./cells";
 import { BoardView } from "./board-view";
@@ -25,6 +26,58 @@ const VIEWS = [
   { id: "table", label: "Table" },
   { id: "board", label: "Board" },
 ] as const;
+
+const GUTTER = 24;
+
+// Lets a database span the scroll area (the closest <main>) instead of the padded text column
+// it sits in (its parent element). It measures in a layout effect so a wide database is placed
+// before the first paint, and only sets state when the numbers change.
+function useBreakout(enabled: boolean) {
+  const ref = useRef<HTMLElement | null>(null);
+  const [box, setBox] = useState<{ left: number; width: number } | null>(null);
+  const [nested, setNested] = useState(false);
+  useLayoutEffect(() => {
+    const el = ref.current;
+    const inside = !!el?.closest("blockquote, li");
+    setNested(inside);
+    if (inside) {
+      setBox(null);
+      return;
+    }
+    const scroller = el?.closest("main");
+    const column = el?.parentElement;
+    const query = typeof window.matchMedia === "function" ? window.matchMedia("(min-width: 640px)") : null;
+    if (!enabled || !el || !scroller || !column || (query && !query.matches)) {
+      setBox(null);
+      return;
+    }
+    const measure = () => {
+      if (query && !query.matches) {
+        setBox(null);
+        return;
+      }
+      const area = scroller.getBoundingClientRect();
+      const text = column.getBoundingClientRect();
+      const width = Math.max(0, scroller.clientWidth - GUTTER * 2);
+      const style = getComputedStyle(column);
+      const left = text.left + parseFloat(style.paddingLeft || "0");
+      const next = { left: area.left + GUTTER - left, width };
+      setBox((prev) => (prev && prev.left === next.left && prev.width === next.width ? prev : next));
+    };
+    measure();
+    const observer = new ResizeObserver(measure);
+    observer.observe(scroller);
+    observer.observe(column);
+    if (query?.addEventListener) query.addEventListener("change", measure);
+    else query?.addListener(measure);
+    return () => {
+      observer.disconnect();
+      if (query?.removeEventListener) query.removeEventListener("change", measure);
+      else query?.removeListener(measure);
+    };
+  }, [enabled]);
+  return [ref, box, nested] as const;
+}
 
 const TAB = "-mb-px h-9 border-b-2 px-2 text-sm outline-none transition-colors duration-120 focus-visible:ring-2 focus-visible:ring-ring [@media(pointer:coarse)]:h-11";
 
@@ -70,6 +123,8 @@ export default function DatabaseView({ node, editor, getPos }: ReactNodeViewProp
   const [openRow, setOpenRow] = useState<string | null>(null);
   const [renaming, setRenaming] = useState(false);
   const id = useId();
+  const wide = db.views.wide === true;
+  const [wrapper, box, nested] = useBreakout(wide);
 
   const apply = useCallback<Apply>(
     (change) => {
@@ -115,7 +170,13 @@ export default function DatabaseView({ node, editor, getPos }: ReactNodeViewProp
   };
 
   return (
-    <NodeViewWrapper className="notes-database my-3" data-database="">
+    <NodeViewWrapper
+      ref={wrapper}
+      className="notes-database my-3"
+      data-database=""
+      data-wide={box ? "" : undefined}
+      style={box ? ({ marginLeft: box.left, width: box.width, maxWidth: "none", "--db-cols": db.properties.length } as React.CSSProperties) : undefined}
+    >
       <TextCell
         value={db.title}
         onChange={(title) => apply((current) => setTitle(current, title))}
@@ -167,6 +228,7 @@ export default function DatabaseView({ node, editor, getPos }: ReactNodeViewProp
             </button>
           )}
         </div>
+        <div className="flex items-center gap-3">
         {board && groupable.length > 0 && (
           <label className="flex items-center gap-2 py-1 text-xs text-muted-foreground">
             Group by
@@ -183,6 +245,22 @@ export default function DatabaseView({ node, editor, getPos }: ReactNodeViewProp
             </select>
           </label>
         )}
+          {!nested && (
+          <button
+            type="button"
+            aria-pressed={wide}
+            aria-label="Full width"
+            title={wide ? "Back to page width" : "Use the full width of the page"}
+            onClick={() => apply((current) => setWide(current, !wide))}
+            className={cn(
+              "hidden h-8 w-8 shrink-0 place-items-center rounded text-muted-foreground outline-none hover:bg-accent hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring sm:grid [@media(pointer:coarse)]:h-11 [@media(pointer:coarse)]:w-11",
+              wide && "bg-accent text-foreground"
+            )}
+          >
+            {wide ? <ChevronsRightLeft aria-hidden className="h-4 w-4" /> : <ChevronsLeftRight aria-hidden className="h-4 w-4" />}
+          </button>
+          )}
+        </div>
       </div>
       <div role="tabpanel" id={`${id}-panel`} aria-labelledby={`${id}-${db.views.active}`}>
         {board ? (

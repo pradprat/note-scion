@@ -13,6 +13,13 @@ All notable changes to note-scion are listed here. The format follows
   of the group-by property, so the cards in the lane, the table's cells and the option list follow in
   one step. A name already used by another option gets a number. The "No ..." lane is not renamable.
 
+- A database can use the full width of the page. The new "Full width" button next to the Table and Board
+  tabs (hidden on phones, where the page is already near full width) lets that one database break out of
+  the reading column and fill the area beside the sidebar; press it again to go back. Board lanes grow to use
+  the room, up to a limit, and a table with few columns stays a sensible width. The choice is kept with the
+  page as an optional `wide` flag in the database block, so Claude reads and writes it too. Databases
+  without it look as before.
+
 - Rename a table column header in place: double-click it, or focus it and press F2, then type. Enter or
   clicking away saves, Esc cancels, an empty name changes nothing, and a name already used in the
   table gets a number ("Status 2"). The values in the column stay with it. A single click still opens
