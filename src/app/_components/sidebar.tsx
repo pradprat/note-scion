@@ -51,6 +51,7 @@ const ROW_ICON = cn(
 );
 const INDENT = 14;
 const EXPAND_DELAY = 600;
+const LONG_LIST = 12;
 
 type Zone = "before" | "after" | "inside";
 type Drop = { id: string; zone: Zone } | { id: null; zone: "root" };
@@ -455,6 +456,16 @@ function PageList({ roots, onAdd }: { roots: NoteNode[]; onAdd: () => void }) {
   const tabId =
     (focusId && shown.has(focusId) && focusId) || (activeId && shown.has(activeId) && activeId) || roots[0]?.id || null;
 
+  const activeShown = !!activeId && shown.has(activeId);
+  useEffect(() => {
+    if (!activeId || !activeShown) return;
+    const reveal = () =>
+      navRef.current?.querySelector(`[data-tree-id="${CSS.escape(activeId)}"]`)?.scrollIntoView({ block: "nearest" });
+    reveal();
+    const timer = setTimeout(reveal, SUB_PAGES_OPEN_MS + 40);
+    return () => clearTimeout(timer);
+  }, [activeId, activeShown]);
+
   return (
     <SidebarContent className="gap-0 px-2 pb-4">
       <nav ref={navRef} aria-label="Pages" onKeyDown={(event) => moveInTree(event, toggleExpanded, move)}>
@@ -673,13 +684,14 @@ function SubPages({ open, children }: { open: boolean; children: React.ReactNode
   );
 }
 
-function TreeItem({ node, depth }: { node: NoteNode; depth: number }) {
+function TreeItem({ node, depth, inList = false }: { node: NoteNode; depth: number; inList?: boolean }) {
   const { childrenOf, activeId, isExpanded, toggleExpanded, addPage, removePage } = useNotes();
   const { href } = useBackend();
   const { dragId, drop, start, over, finish, end } = useDrag();
   const kids = childrenOf(node.id);
   const hasKids = kids.length > 0;
   const open = hasKids && isExpanded(node.id);
+  const long = !inList && kids.length > LONG_LIST;
   const active = node.id === activeId;
   const title = useTitle(node.title);
   const zone = drop && drop.id === node.id ? drop.zone : null;
@@ -794,9 +806,9 @@ function TreeItem({ node, depth }: { node: NoteNode; depth: number }) {
 
       {hasKids && (
         <SubPages open={open}>
-          <SidebarMenu className="gap-0">
+          <SidebarMenu className={cn("gap-0", long && "sidebar-long-list")}>
             {kids.map((child) => (
-              <TreeItem key={child.id} node={child} depth={depth + 1} />
+              <TreeItem key={child.id} node={child} depth={depth + 1} inList={inList || long} />
             ))}
           </SidebarMenu>
         </SubPages>
