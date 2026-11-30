@@ -38,6 +38,7 @@ export interface DbViews {
   active: "table" | "board";
   groupBy?: string;
   boardName?: string;
+  wide?: true;
 }
 
 export const BOARD_NAME = "Board";
@@ -206,11 +207,12 @@ export function normalizeDatabase(input: unknown): DatabaseData {
   const groupBy = groupable.find((p) => p.name === views.groupBy) ?? groupable[0];
   const active = views.active === "board" ? "board" : "table";
   const boardName = cleanBoardName(views.boardName);
+  const wide = views.wide === true;
   return {
     title,
     properties,
     rows,
-    views: { active, ...(groupBy && { groupBy: groupBy.name }), ...(boardName && { boardName }) },
+    views: { active, ...(groupBy && { groupBy: groupBy.name }), ...(boardName && { boardName }), ...(wide && { wide: true as const }) },
   };
 }
 
@@ -422,6 +424,11 @@ export function setBoardName(db: DatabaseData, name: string): DatabaseData {
   const { boardName: _previous, ...views } = db.views;
   const boardName = cleanBoardName(name);
   return { ...db, views: boardName ? { ...views, boardName } : views };
+}
+
+export function setWide(db: DatabaseData, wide: boolean): DatabaseData {
+  const { wide: _previous, ...views } = db.views;
+  return { ...db, views: wide ? { ...views, wide: true } : views };
 }
 
 export function setView(db: DatabaseData, views: Partial<DbViews>): DatabaseData {

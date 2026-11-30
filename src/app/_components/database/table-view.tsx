@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Maximize2, Plus, Trash2 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { addRow, cellOf, deleteRow, setCell, type DatabaseData, type PropertyType } from "@/lib/database-model";
@@ -29,6 +29,20 @@ const REVEALED = "opacity-0 group-hover/row:opacity-100 [@media(hover:none)]:opa
 export function TableView({ db, apply, openRow }: { db: DatabaseData; apply: Apply; openRow: (id: string) => void }) {
   const root = useRef<HTMLDivElement>(null);
   const keys = useStableKeys();
+  const [moreRight, setMoreRight] = useState(false);
+  const measure = () => {
+    const el = root.current;
+    if (el) setMoreRight(el.scrollLeft + el.clientWidth < el.scrollWidth - 4);
+  };
+  useEffect(() => {
+    measure();
+    const el = root.current;
+    if (!el || typeof ResizeObserver === "undefined") return;
+    const observer = new ResizeObserver(measure);
+    observer.observe(el);
+    if (el.firstElementChild) observer.observe(el.firstElementChild);
+    return () => observer.disconnect();
+  });
   const widths = db.properties.map((p) => MIN_WIDTH[p.type]);
   const template = `${widths.map((w, i) => `minmax(${w}rem, ${i === 0 ? 2 : 1}fr)`).join(" ")} ${ACTIONS}rem`;
   const min = `${widths.reduce((a, b) => a + b, ACTIONS)}rem`;
@@ -47,7 +61,14 @@ export function TableView({ db, apply, openRow }: { db: DatabaseData; apply: App
   };
 
   return (
-    <div ref={root} role="table" aria-label={db.title || "Table"} className="overflow-x-auto">
+    <div
+      ref={root}
+      role="table"
+      aria-label={db.title || "Table"}
+      data-more-right={moreRight || undefined}
+      onScroll={measure}
+      className="overflow-x-auto"
+    >
       <div style={{ minWidth: min }}>
         <div role="row" className="grid border-b" style={{ gridTemplateColumns: template }}>
           {db.properties.map((property) => {
