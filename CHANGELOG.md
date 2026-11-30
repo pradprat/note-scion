@@ -8,6 +8,9 @@ All notable changes to note-scion are listed here. The format follows
 
 ### Added
 
+- Add a lane to a board: "Add lane" at the end of the board opens a new lane with its name ready to type.
+  Enter or tapping away creates it as a new option of the group-by property (a status option starts in
+  "todo"); Esc or an empty name leaves nothing behind. A name already in use gets a number.
 - Rename a board lane in place: double-tap (or double-click) the lane title, or focus it and press F2.
   Enter or tapping away saves, Esc cancels, and an empty name changes nothing. It renames that option
   of the group-by property, so the cards in the lane, the table's cells and the option list follow in

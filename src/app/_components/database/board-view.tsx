@@ -4,10 +4,12 @@ import { useEffect, useRef, useState, type DragEvent } from "react";
 import { ArrowRightLeft, Plus } from "lucide-react";
 import { cn } from "@/lib/utils";
 import {
+  addLane,
   addProperty,
   addRow,
   boardColumns,
   cellOf,
+  freeOptionName,
   groupProperty,
   moveRow,
   renameOption,
@@ -15,6 +17,7 @@ import {
   type DatabaseData,
   type DbRow,
 } from "@/lib/database-model";
+import { AddLane } from "./add-lane";
 import { CellSummary, StatusIcon } from "./cells";
 import { LaneTitle } from "./lane-title";
 import { useStableKeys } from "./stable-keys";
@@ -31,6 +34,10 @@ export function BoardView({ db, apply, openRow }: { db: DatabaseData; apply: App
   const dragging = useRef<string | null>(null);
   const [lifted, setLifted] = useState<string | null>(null);
   const [drop, setDrop] = useState<Drop | null>(null);
+  const [adding, setAdding] = useState(false);
+  const draft = useRef<HTMLElement>(null);
+  const focusLane = useRef<string | null>(null);
+  const focusTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
   const property = groupProperty(db);
   const keys = useStableKeys();
 
@@ -46,6 +53,33 @@ export function BoardView({ db, apply, openRow }: { db: DatabaseData; apply: App
     const observer = new ResizeObserver(measure);
     observer.observe(el);
     return () => observer.disconnect();
+  });
+
+  // Scroll only the board sideways, never the page: scrollIntoView also moves the page when a phone keyboard opens.
+  const reveal = (lane: HTMLElement | null) => {
+    const board = root.current;
+    if (!board || !lane) return;
+    const a = lane.getBoundingClientRect();
+    const b = board.getBoundingClientRect();
+    if (a.left < b.left) board.scrollLeft += a.left - b.left;
+    else if (a.right > b.right) board.scrollLeft += a.right - b.right;
+  };
+
+  useEffect(() => {
+    if (adding) reveal(draft.current);
+  }, [adding]);
+
+  useEffect(() => () => clearTimeout(focusTimer.current), []);
+
+  useEffect(() => {
+    if (!focusLane.current) return;
+    const lane = Array.from(root.current?.querySelectorAll<HTMLElement>("[data-lane]") ?? []).find(
+      (el) => el.dataset.lane === focusLane.current
+    );
+    if (!lane) return;
+    lane.querySelector<HTMLElement>("h4 button")?.focus({ preventScroll: true });
+    reveal(lane);
+    focusLane.current = null;
   });
 
   useEffect(() => {
@@ -101,6 +135,16 @@ export function BoardView({ db, apply, openRow }: { db: DatabaseData; apply: App
       if (renamed && renamed !== from) keys.renamed(from, renamed);
       return next;
     });
+
+  const createLane = (to: string, how: "enter" | "escape" | "blur") => {
+    setAdding(false);
+    if (how === "enter") {
+      focusLane.current = freeOptionName(db, property.name, to);
+      clearTimeout(focusTimer.current);
+      focusTimer.current = setTimeout(() => (focusLane.current = null), 1000);
+    }
+    apply((now) => addLane(now, property.name, to).db);
+  };
 
   const clear = () => {
     dragging.current = null;
@@ -183,6 +227,7 @@ export function BoardView({ db, apply, openRow }: { db: DatabaseData; apply: App
         return (
           <section
             key={column.key === null ? "\0none" : keys.keyOf(column.key)}
+            data-lane={column.key ?? undefined}
             aria-label={`${name}, ${column.rows.length} ${column.rows.length === 1 ? "card" : "cards"}`}
             onDragOver={(event) => {
               if (!dragging.current) return;
@@ -231,6 +276,23 @@ export function BoardView({ db, apply, openRow }: { db: DatabaseData; apply: App
           </section>
         );
       })}
+      {adding && (
+        <section
+          ref={draft}
+          aria-label="New lane"
+          className="w-64 shrink-0 rounded-lg bg-muted/50 p-2 [@media(max-width:480px)]:w-60"
+        >
+          <header className="flex items-center gap-1.5 px-1">
+            {property.type === "status" && <StatusIcon group="todo" />}
+            <LaneTitle name={freeOptionName(db, property.name)} onRename={createLane} onCancel={(how) => {
+                setAdding(false);
+                if (how !== "blur") requestAnimationFrame(() => root.current?.querySelector<HTMLElement>("[data-add-lane]")?.focus());
+              }} />
+            <span className="text-xs tabular-nums text-muted-foreground">0</span>
+          </header>
+        </section>
+      )}
+      <AddLane onAdd={() => setAdding(true)} />
     </div>
   );
 }
