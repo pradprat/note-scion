@@ -23,7 +23,8 @@ function useDoubleTap(onDouble: () => void) {
 
 /**
  * `fresh` is a lane that does not exist yet: it opens in edit mode, Enter or tapping away creates it
- * (even with the suggested name), Esc or an empty name calls `onCancel` and nothing is left behind.
+ * (even with the suggested name, unless the window itself lost focus), Esc or an empty name calls
+ * `onCancel` and nothing is left behind.
  */
 export function LaneTitle({
   name,
@@ -54,7 +55,10 @@ export function LaneTitle({
     open.current = false;
     setEditing(false);
     const next = text.current.trim();
-    if (how !== "escape" && next && (fresh || next !== name)) onRename(next, how);
+    // A new lane is created by a blur only if the user typed a name or is still on the page: a window or
+    // tab that loses focus (or a phone keyboard that closes with it) must not leave a lane behind.
+    const quiet = fresh && how === "blur" && next === name && !document.hasFocus();
+    if (how !== "escape" && next && !quiet && (fresh || next !== name)) onRename(next, how);
     else if (fresh) onCancel(how);
     if (how !== "blur" && !fresh) requestAnimationFrame(() => box.current?.querySelector<HTMLElement>("button")?.focus());
   };

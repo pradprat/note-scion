@@ -37,6 +37,7 @@ export function BoardView({ db, apply, openRow }: { db: DatabaseData; apply: App
   const [adding, setAdding] = useState(false);
   const draft = useRef<HTMLElement>(null);
   const focusLane = useRef<string | null>(null);
+  const focusTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
   const property = groupProperty(db);
   const keys = useStableKeys();
 
@@ -54,9 +55,21 @@ export function BoardView({ db, apply, openRow }: { db: DatabaseData; apply: App
     return () => observer.disconnect();
   });
 
+  // Scroll only the board sideways, never the page: scrollIntoView also moves the page when a phone keyboard opens.
+  const reveal = (lane: HTMLElement | null) => {
+    const board = root.current;
+    if (!board || !lane) return;
+    const a = lane.getBoundingClientRect();
+    const b = board.getBoundingClientRect();
+    if (a.left < b.left) board.scrollLeft += a.left - b.left;
+    else if (a.right > b.right) board.scrollLeft += a.right - b.right;
+  };
+
   useEffect(() => {
-    if (adding) draft.current?.scrollIntoView({ inline: "nearest", block: "nearest" });
+    if (adding) reveal(draft.current);
   }, [adding]);
+
+  useEffect(() => () => clearTimeout(focusTimer.current), []);
 
   useEffect(() => {
     if (!focusLane.current) return;
@@ -64,8 +77,8 @@ export function BoardView({ db, apply, openRow }: { db: DatabaseData; apply: App
       (el) => el.dataset.lane === focusLane.current
     );
     if (!lane) return;
-    lane.querySelector<HTMLElement>("h4 button")?.focus();
-    lane.scrollIntoView({ inline: "nearest", block: "nearest" });
+    lane.querySelector<HTMLElement>("h4 button")?.focus({ preventScroll: true });
+    reveal(lane);
     focusLane.current = null;
   });
 
@@ -127,7 +140,8 @@ export function BoardView({ db, apply, openRow }: { db: DatabaseData; apply: App
     setAdding(false);
     if (how === "enter") {
       focusLane.current = freeOptionName(db, property.name, to);
-      setTimeout(() => (focusLane.current = null), 1000);
+      clearTimeout(focusTimer.current);
+      focusTimer.current = setTimeout(() => (focusLane.current = null), 1000);
     }
     apply((now) => addLane(now, property.name, to).db);
   };
