@@ -20,28 +20,32 @@ export function HeaderCell({
 }) {
   const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState(property.name);
-  const cancelled = useRef(false);
+  const open = useRef(false);
+  const text = useRef(property.name);
   const cell = useRef<HTMLDivElement>(null);
   const Icon = PROPERTY_ICONS[property.type];
 
   const start = () => {
-    cancelled.current = false;
+    open.current = true;
+    text.current = property.name;
     setDraft(property.name);
     setEditing(true);
   };
 
-  const finish = (save: boolean) => {
-    if (!editing) return;
+  const finish = (how: "enter" | "escape" | "blur") => {
+    if (!open.current) return;
+    open.current = false;
     setEditing(false);
-    if (save && !cancelled.current && draft.trim() && draft.trim() !== property.name) {
+    const name = text.current.trim();
+    if (how !== "escape" && name && name !== property.name) {
       apply((db) => {
-        const next = renameProperty(db, property.name, draft);
+        const next = renameProperty(db, property.name, name);
         const renamed = next.properties[db.properties.findIndex((p) => p.name === property.name)]?.name;
         if (renamed && renamed !== property.name) onRenamed(property.name, renamed);
         return next;
       });
     }
-    requestAnimationFrame(() => cell.current?.querySelector<HTMLElement>("button")?.focus());
+    if (how !== "blur") requestAnimationFrame(() => cell.current?.querySelector<HTMLElement>("button")?.focus());
   };
 
   if (editing) {
@@ -53,17 +57,19 @@ export function HeaderCell({
           value={draft}
           aria-label={`Rename ${property.name}`}
           onFocus={(event) => event.currentTarget.select()}
-          onChange={(event) => setDraft(event.target.value)}
-          onBlur={() => finish(true)}
+          onChange={(event) => {
+            text.current = event.target.value;
+            setDraft(event.target.value);
+          }}
+          onBlur={() => finish("blur")}
           onKeyDown={(event) => {
             if (event.key === "Enter") {
               event.preventDefault();
-              finish(true);
+              finish("enter");
             } else if (event.key === "Escape") {
               event.preventDefault();
               event.stopPropagation();
-              cancelled.current = true;
-              finish(false);
+              finish("escape");
             }
           }}
           className="min-w-0 flex-1 text-ellipsis bg-transparent text-xs font-medium text-foreground outline-none focus-visible:ring-2 focus-visible:ring-ring [@media(pointer:coarse)]:text-base"
