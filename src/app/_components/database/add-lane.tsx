@@ -9,6 +9,7 @@ export function AddLane({ onAdd }: { onAdd: () => void }) {
       <button
         type="button"
         onClick={onAdd}
+        data-add-lane
         style={{ touchAction: "manipulation" }}
         className="flex h-11 w-full items-center justify-center gap-1.5 rounded-lg border border-dashed text-sm text-muted-foreground outline-none transition-colors duration-120 hover:bg-accent hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring"
       >

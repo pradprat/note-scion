@@ -32,7 +32,7 @@ export function LaneTitle({
 }: {
   name: string;
   onRename: (to: string, how: "enter" | "escape" | "blur") => void;
-  onCancel?: () => void;
+  onCancel?: (how: "enter" | "escape" | "blur") => void;
 }) {
   const fresh = onCancel !== undefined;
   const [editing, setEditing] = useState(fresh);
@@ -55,8 +55,8 @@ export function LaneTitle({
     setEditing(false);
     const next = text.current.trim();
     if (how !== "escape" && next && (fresh || next !== name)) onRename(next, how);
-    else if (fresh) onCancel();
-    if (how !== "blur") requestAnimationFrame(() => box.current?.querySelector<HTMLElement>("button")?.focus());
+    else if (fresh) onCancel(how);
+    if (how !== "blur" && !fresh) requestAnimationFrame(() => box.current?.querySelector<HTMLElement>("button")?.focus());
   };
 
   const tap = useDoubleTap(start);

@@ -270,7 +270,10 @@ export function BoardView({ db, apply, openRow }: { db: DatabaseData; apply: App
         >
           <header className="flex items-center gap-1.5 px-1">
             {property.type === "status" && <StatusIcon group="todo" />}
-            <LaneTitle name={freeOptionName(db, property.name)} onRename={createLane} onCancel={() => setAdding(false)} />
+            <LaneTitle name={freeOptionName(db, property.name)} onRename={createLane} onCancel={(how) => {
+                setAdding(false);
+                if (how !== "blur") requestAnimationFrame(() => root.current?.querySelector<HTMLElement>("[data-add-lane]")?.focus());
+              }} />
             <span className="text-xs tabular-nums text-muted-foreground">0</span>
           </header>
         </section>
