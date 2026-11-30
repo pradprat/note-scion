@@ -27,17 +27,17 @@ const VIEWS = [
 
 const TAB = "-mb-px h-9 border-b-2 px-2 text-sm outline-none transition-colors duration-120 focus-visible:ring-2 focus-visible:ring-ring [@media(pointer:coarse)]:h-11";
 
-function BoardNameField({ value, onDone }: { value: string; onDone: (name: string | null) => void }) {
+function BoardNameField({ value, onDone }: { value: string; onDone: (name: string | null, refocus: boolean) => void }) {
   const ref = useRef<HTMLInputElement>(null);
   const finished = useRef(false);
   useEffect(() => {
     ref.current?.focus();
     ref.current?.select();
   }, []);
-  const finish = (name: string | null) => {
+  const finish = (name: string | null, refocus = false) => {
     if (finished.current) return;
     finished.current = true;
-    onDone(name);
+    onDone(name, refocus);
   };
   return (
     <input
@@ -50,10 +50,10 @@ function BoardNameField({ value, onDone }: { value: string; onDone: (name: strin
       onBlur={(event) => finish(event.currentTarget.value)}
       onKeyDown={(event) => {
         event.stopPropagation();
-        if (event.key === "Enter") finish(event.currentTarget.value);
+        if (event.key === "Enter") finish(event.currentTarget.value, true);
         if (event.key === "Escape") {
           event.preventDefault();
-          finish(null);
+          finish(null, true);
         }
       }}
       className={cn(TAB, "w-40 max-w-[60vw] truncate border-foreground bg-transparent font-medium text-foreground [@media(pointer:coarse)]:text-base")}
@@ -82,7 +82,15 @@ export default function DatabaseView({ node, editor, getPos }: ReactNodeViewProp
   const groupable = groupableProperties(db);
   const board = db.views.active === "board";
 
-  const finishRename = (name: string | null) => {
+  const refocusTab = useRef(false);
+  useEffect(() => {
+    if (renaming || !refocusTab.current) return;
+    refocusTab.current = false;
+    document.getElementById(`${id}-board`)?.focus();
+  }, [renaming, id]);
+
+  const finishRename = (name: string | null, refocus: boolean) => {
+    refocusTab.current = refocus;
     setRenaming(false);
     if (name === null || cleanBoardName(name) === db.views.boardName) return;
     apply((current) => setBoardName(current, name));
