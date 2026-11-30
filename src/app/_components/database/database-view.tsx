@@ -32,8 +32,15 @@ const GUTTER = 24;
 function useBreakout(enabled: boolean) {
   const ref = useRef<HTMLElement | null>(null);
   const [box, setBox] = useState<{ left: number; width: number } | null>(null);
+  const [nested, setNested] = useState(false);
   useEffect(() => {
     const el = ref.current;
+    const inside = !!el?.closest("blockquote, li");
+    setNested(inside);
+    if (inside) {
+      setBox(null);
+      return;
+    }
     const scroller = el?.closest("main");
     const column = el?.parentElement;
     const query = typeof window.matchMedia === "function" ? window.matchMedia("(min-width: 640px)") : null;
@@ -63,7 +70,7 @@ function useBreakout(enabled: boolean) {
       query?.removeEventListener("change", measure);
     };
   }, [enabled]);
-  return [ref, box] as const;
+  return [ref, box, nested] as const;
 }
 
 const TAB = "-mb-px h-9 border-b-2 px-2 text-sm outline-none transition-colors duration-120 focus-visible:ring-2 focus-visible:ring-ring [@media(pointer:coarse)]:h-11";
@@ -111,7 +118,7 @@ export default function DatabaseView({ node, editor, getPos }: ReactNodeViewProp
   const [renaming, setRenaming] = useState(false);
   const id = useId();
   const wide = db.views.wide === true;
-  const [wrapper, box] = useBreakout(wide);
+  const [wrapper, box, nested] = useBreakout(wide);
 
   const apply = useCallback<Apply>(
     (change) => {
@@ -232,6 +239,7 @@ export default function DatabaseView({ node, editor, getPos }: ReactNodeViewProp
             </select>
           </label>
         )}
+          {!nested && (
           <button
             type="button"
             aria-pressed={wide}
@@ -245,6 +253,7 @@ export default function DatabaseView({ node, editor, getPos }: ReactNodeViewProp
           >
             {wide ? <ChevronsRightLeft aria-hidden className="h-4 w-4" /> : <ChevronsLeftRight aria-hidden className="h-4 w-4" />}
           </button>
+          )}
         </div>
       </div>
       <div role="tabpanel" id={`${id}-panel`} aria-labelledby={`${id}-${db.views.active}`}>

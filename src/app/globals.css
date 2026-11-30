@@ -762,7 +762,8 @@ body {
 
 .notes-database[data-wide] .notes-board > section {
   width: auto;
-  flex: 1 1 16rem;
+  flex: 1 0 16rem;
+  min-width: 16rem;
   max-width: 26rem;
 }
 
