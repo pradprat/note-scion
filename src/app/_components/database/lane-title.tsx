@@ -21,10 +21,23 @@ function useDoubleTap(onDouble: () => void) {
   };
 }
 
-export function LaneTitle({ name, onRename }: { name: string; onRename: (to: string) => void }) {
-  const [editing, setEditing] = useState(false);
+/**
+ * `fresh` is a lane that does not exist yet: it opens in edit mode, Enter or tapping away creates it
+ * (even with the suggested name), Esc or an empty name calls `onCancel` and nothing is left behind.
+ */
+export function LaneTitle({
+  name,
+  onRename,
+  onCancel,
+}: {
+  name: string;
+  onRename: (to: string, how: "enter" | "escape" | "blur") => void;
+  onCancel?: () => void;
+}) {
+  const fresh = onCancel !== undefined;
+  const [editing, setEditing] = useState(fresh);
   const [draft, setDraft] = useState(name);
-  const open = useRef(false);
+  const open = useRef(fresh);
   const text = useRef(name);
   const box = useRef<HTMLDivElement>(null);
 
@@ -41,7 +54,8 @@ export function LaneTitle({ name, onRename }: { name: string; onRename: (to: str
     open.current = false;
     setEditing(false);
     const next = text.current.trim();
-    if (how !== "escape" && next && next !== name) onRename(next);
+    if (how !== "escape" && next && (fresh || next !== name)) onRename(next, how);
+    else if (fresh) onCancel();
     if (how !== "blur") requestAnimationFrame(() => box.current?.querySelector<HTMLElement>("button")?.focus());
   };
 

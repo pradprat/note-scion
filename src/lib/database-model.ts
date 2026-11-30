@@ -348,6 +348,31 @@ export function addOption(db: DatabaseData, propertyName: string, name: string, 
   });
 }
 
+export const NEW_LANE = "New lane";
+
+/** The name a new option would get: `name` cleaned, numbered if another option already has it. */
+export function freeOptionName(db: DatabaseData, propertyName: string, name: string = NEW_LANE): string {
+  const taken = db.properties.find((p) => p.name === propertyName)?.options?.map((o) => o.name) ?? [];
+  return uniqueName(taken, cleanName(name, NEW_LANE));
+}
+
+/** Appends one option (a board lane) with a free name; a status option starts in `group` (default "todo"). */
+export function addLane(
+  db: DatabaseData,
+  propertyName: string,
+  name: string = NEW_LANE,
+  group: StatusGroup = "todo"
+): { db: DatabaseData; name: string } {
+  const property = db.properties.find((p) => p.name === propertyName);
+  if (!property || !isOptionType(property.type)) return { db, name: "" };
+  const unique = freeOptionName(db, propertyName, name);
+  const option: DbOption = property.type === "status" ? { name: unique, group } : { name: unique };
+  return {
+    db: withProperty(db, propertyName, (p) => ({ ...p, options: [...(p.options ?? []), option] })),
+    name: unique,
+  };
+}
+
 export function renameOption(db: DatabaseData, propertyName: string, from: string, to: string): DatabaseData {
   const property = db.properties.find((p) => p.name === propertyName);
   if (!property?.options) return db;
