@@ -63,7 +63,7 @@ export function LaneTitle({ name, onRename }: { name: string; onRename: (to: str
           onKeyDown={(event) => {
             if (event.key === "Enter") {
               event.preventDefault();
-              finish("enter");
+              if (!event.repeat) finish("enter");
             } else if (event.key === "Escape") {
               event.preventDefault();
               event.stopPropagation();
@@ -81,14 +81,14 @@ export function LaneTitle({ name, onRename }: { name: string; onRename: (to: str
       <h4 className="min-w-0 text-sm font-medium">
         <button
           type="button"
-          aria-label={`Rename lane ${name}. Double-tap or press F2`}
-          aria-keyshortcuts="F2"
+          aria-label={`Rename lane ${name}. Press Enter or F2, or double-tap`}
+          aria-keyshortcuts="Enter F2"
           onPointerUp={tap}
           onDoubleClick={start}
           onKeyDown={(event) => {
-            if (event.key === "F2") {
+            if (event.key === "F2" || event.key === "Enter" || event.key === " ") {
               event.preventDefault();
-              start();
+              if (!event.repeat) start();
             }
           }}
           style={{ touchAction: "manipulation" }}
