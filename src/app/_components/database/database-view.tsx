@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useId, useMemo, useRef, useState, type KeyboardEvent } from "react";
+import { useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent } from "react";
 import { ChevronsLeftRight, ChevronsRightLeft, Pencil } from "lucide-react";
 import { NodeViewWrapper, type ReactNodeViewProps } from "@tiptap/react";
 import { cn } from "@/lib/utils";
@@ -29,11 +29,14 @@ const VIEWS = [
 
 const GUTTER = 24;
 
+// Lets a database span the scroll area (the closest <main>) instead of the padded text column
+// it sits in (its parent element). It measures in a layout effect so a wide database is placed
+// before the first paint, and only sets state when the numbers change.
 function useBreakout(enabled: boolean) {
   const ref = useRef<HTMLElement | null>(null);
   const [box, setBox] = useState<{ left: number; width: number } | null>(null);
   const [nested, setNested] = useState(false);
-  useEffect(() => {
+  useLayoutEffect(() => {
     const el = ref.current;
     const inside = !!el?.closest("blockquote, li");
     setNested(inside);
@@ -55,19 +58,22 @@ function useBreakout(enabled: boolean) {
       }
       const area = scroller.getBoundingClientRect();
       const text = column.getBoundingClientRect();
-      const width = scroller.clientWidth - GUTTER * 2;
+      const width = Math.max(0, scroller.clientWidth - GUTTER * 2);
       const style = getComputedStyle(column);
       const left = text.left + parseFloat(style.paddingLeft || "0");
-      setBox({ left: area.left + GUTTER - left, width });
+      const next = { left: area.left + GUTTER - left, width };
+      setBox((prev) => (prev && prev.left === next.left && prev.width === next.width ? prev : next));
     };
     measure();
     const observer = new ResizeObserver(measure);
     observer.observe(scroller);
     observer.observe(column);
-    query?.addEventListener("change", measure);
+    if (query?.addEventListener) query.addEventListener("change", measure);
+    else query?.addListener(measure);
     return () => {
       observer.disconnect();
-      query?.removeEventListener("change", measure);
+      if (query?.removeEventListener) query.removeEventListener("change", measure);
+      else query?.removeListener(measure);
     };
   }, [enabled]);
   return [ref, box, nested] as const;

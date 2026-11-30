@@ -34,15 +34,15 @@ export function TableView({ db, apply, openRow }: { db: DatabaseData; apply: App
     const el = root.current;
     if (el) setMoreRight(el.scrollLeft + el.clientWidth < el.scrollWidth - 4);
   };
+  useEffect(measure);
   useEffect(() => {
-    measure();
     const el = root.current;
     if (!el || typeof ResizeObserver === "undefined") return;
     const observer = new ResizeObserver(measure);
     observer.observe(el);
     if (el.firstElementChild) observer.observe(el.firstElementChild);
     return () => observer.disconnect();
-  });
+  }, []);
   const widths = db.properties.map((p) => MIN_WIDTH[p.type]);
   const template = `${widths.map((w, i) => `minmax(${w}rem, ${i === 0 ? 2 : 1}fr)`).join(" ")} ${ACTIONS}rem`;
   const min = `${widths.reduce((a, b) => a + b, ACTIONS)}rem`;
