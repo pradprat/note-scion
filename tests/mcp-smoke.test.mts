@@ -7,7 +7,7 @@ const db = installFakeDb();
 const STATIC_TOKEN = randomBytes(32).toString("base64url");
 process.env.NOTES_MCP_TOKEN = STATIC_TOKEN;
 
-const { POST, GET } = await import("@/app/api/mcp/route");
+const { POST, GET, DELETE, OPTIONS } = await import("@/app/api/mcp/route");
 const { hashToken, randomToken } = await import("@/lib/oauth");
 const { loadPage, updatePage } = await import("@/lib/db");
 
@@ -552,5 +552,139 @@ describe("2026-07-28 protocol", () => {
   test("a request without a token is still refused", async () => {
     const response = await send({ jsonrpc: "2.0", id: 1, method: "server/discover", params: { _meta: META } }, null);
     expect(response.status).toBe(401);
+  });
+});
+
+describe("search_pages", () => {
+  test("finds a page by title or by body text, ignoring case, and shows where it is", async () => {
+    const parent = idIn((await call("create_page", { title: "Projects" })).text);
+    const byTitle = idIn((await call("create_page", { title: "Garden plan", parentId: parent })).text);
+    const byBody = idIn((await call("create_page", { title: "Notes", markdown: "Buy tomato seeds on Friday." })).text);
+    await call("create_page", { title: "Unrelated", markdown: "Nothing to see." });
+
+    const title = await call("search_pages", { query: "GARDEN" });
+    expect(title.isError).toBe(false);
+    expect(title.text).toBe(`- Projects / Garden plan (id: ${byTitle})`);
+
+    const body = await call("search_pages", { query: "Tomato" });
+    expect(body.text).toBe(`- Notes (id: ${byBody})`);
+  });
+
+  test("says so when nothing matches", async () => {
+    await call("create_page", { title: "Alpha" });
+    const reply = await call("search_pages", { query: "zebra" });
+    expect(reply.isError).toBe(false);
+    expect(reply.text).toBe('No pages match "zebra".');
+  });
+
+  test("% and _ in the query are plain characters, not wildcards", async () => {
+    const percent = idIn((await call("create_page", { title: "Saved 100% of it" })).text);
+    await call("create_page", { title: "Saved 1000 of it" });
+    await call("create_page", { title: "snake_case" });
+    await call("create_page", { title: "snakeXcase" });
+
+    expect((await call("search_pages", { query: "100%" })).text).toBe(`- Saved 100% of it (id: ${percent})`);
+    expect((await call("search_pages", { query: "%" })).text.split("\n")).toHaveLength(1);
+    expect((await call("search_pages", { query: "e_c" })).text).toContain("snake_case");
+    expect((await call("search_pages", { query: "e_c" })).text).not.toContain("snakeXcase");
+  });
+
+  test("pages in the trash are not found", async () => {
+    const id = idIn((await call("create_page", { title: "Old draft" })).text);
+    await call("delete_page", { id });
+    expect((await call("search_pages", { query: "draft" })).text).toBe('No pages match "draft".');
+  });
+
+  test("an empty, missing or over-long query is refused before it reaches the database", async () => {
+    const before = db.queries.length;
+    expect((await call("search_pages", { query: "" })).isError).toBe(true);
+    expect((await call("search_pages", {})).isError).toBe(true);
+    expect((await call("search_pages", { query: "x".repeat(201) })).isError).toBe(true);
+    expect((await call("search_pages", { query: 42 })).isError).toBe(true);
+    expect(db.queries.slice(before).filter((statement) => statement.includes("ilike"))).toHaveLength(0);
+  });
+});
+
+describe("tool input", () => {
+  test("a missing or wrongly typed argument is an error and writes nothing", async () => {
+    expect((await call("read_page", {})).isError).toBe(true);
+    expect((await call("read_page", { id: 7 })).isError).toBe(true);
+    expect((await call("create_page", {})).isError).toBe(true);
+    expect((await call("create_page", { title: 5 })).isError).toBe(true);
+    expect((await call("move_page", {})).isError).toBe(true);
+    expect((await call("delete_page", {})).isError).toBe(true);
+    expect((await call("update_page", { title: "x" })).isError).toBe(true);
+    expect((await call("read_image", {})).isError).toBe(true);
+    expect((await call("add_image", { id: crypto.randomUUID() })).isError).toBe(true);
+    expect(db.pages).toHaveLength(0);
+  });
+
+  test("an over-long title or icon, or a mode that doesn't exist, is refused", async () => {
+    expect((await call("create_page", { title: "t".repeat(501) })).isError).toBe(true);
+    expect((await call("create_page", { title: "ok", icon: "x".repeat(17) })).isError).toBe(true);
+    const id = idIn((await call("create_page", { title: "Page" })).text);
+    expect((await call("update_page", { id, markdown: "x", mode: "prepend" })).isError).toBe(true);
+    expect((await call("update_page", { id, markdown: "x".repeat(500_001) })).isError).toBe(true);
+    expect(db.page(id)?.title).toBe("Page");
+  });
+
+  test("delete_page and move_page on a page that isn't there are errors", async () => {
+    const id = crypto.randomUUID();
+    expect((await call("delete_page", { id })).text).toContain("No page with id");
+    expect((await call("delete_page", { id: "nope" })).isError).toBe(true);
+    expect((await call("move_page", { id })).isError).toBe(true);
+    expect((await call("move_page", { id: "nope" })).isError).toBe(true);
+  });
+
+  test("create_page with an icon and a Markdown body stores both", async () => {
+    const id = idIn((await call("create_page", { title: "With extras", icon: "R", markdown: "- one\n- two" })).text);
+    const read = (await call("read_page", { id })).text;
+    expect(read).toContain("Icon: R");
+    expect(bodyOf(read)).toBe("- one\n- two");
+  });
+
+  test("a tool that doesn't exist is an error", async () => {
+    expect((await call("drop_database", {})).isError).toBe(true);
+  });
+});
+
+describe("the endpoint", () => {
+  test("a body that isn't JSON is a parse error, not a crash", async () => {
+    const response = await POST(
+      new Request(ENDPOINT, {
+        method: "POST",
+        headers: { "content-type": "application/json", accept: "application/json, text/event-stream", authorization: `Bearer ${STATIC_TOKEN}` },
+        body: "{not json",
+      })
+    );
+    expect(response.status).toBe(400);
+    const reply = (await response.json()) as { error?: { code: number } };
+    expect(reply.error?.code).toBe(-32700);
+    expect(db.queries.filter((statement) => statement.startsWith("insert") || statement.startsWith("update"))).toHaveLength(0);
+  });
+
+  test("a JSON body that isn't a JSON-RPC message is refused", async () => {
+    const response = await send({ hello: "world" });
+    expect(response.status).toBe(400);
+  });
+
+  test("a preflight request needs no token and allows the headers a client sends", async () => {
+    const response = await OPTIONS(new Request(ENDPOINT, { method: "OPTIONS" }));
+    expect(response.status).toBeLessThan(300);
+    expect(response.headers.get("access-control-allow-headers")?.toLowerCase()).toContain("authorization");
+  });
+
+  test("DELETE with no token is refused like any other request", async () => {
+    const response = await DELETE(new Request(ENDPOINT, { method: "DELETE" }));
+    expect(response.status).toBe(401);
+  });
+
+  test("every reply, refusals included, carries the CORS headers a browser client needs", async () => {
+    const refused = await send({ jsonrpc: "2.0", id: 1, method: "tools/list" }, null);
+    expect(refused.status).toBe(401);
+    expect(refused.headers.get("access-control-allow-origin")).toBe("*");
+    expect(refused.headers.get("access-control-expose-headers")).toContain("WWW-Authenticate");
+    const accepted = await send({ jsonrpc: "2.0", id: 2, method: "tools/list" });
+    expect(accepted.headers.get("access-control-allow-origin")).not.toBeNull();
   });
 });
