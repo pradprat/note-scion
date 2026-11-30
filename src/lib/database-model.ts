@@ -42,20 +42,33 @@ export interface DbViews {
 
 export const BOARD_NAME = "Board";
 const MAX_BOARD_NAME = 60;
+const MAX_TITLE = 200;
 
 export const boardLabel = (db: DatabaseData): string => db.views.boardName || BOARD_NAME;
 
 const UNSAFE_CHARS =
   /[\u0000-\u001f\u007f-\u009f\u061c\u200e\u200f\u2028\u2029\u202a-\u202e\u2066-\u2069\ufeff]|[\ud800-\udbff](?![\udc00-\udfff])|(?<![\ud800-\udbff])[\udc00-\udfff]/g;
 
-export const capBoardName = (name: string): string => {
-  const letters = Array.from(name);
-  return letters.length > MAX_BOARD_NAME ? letters.slice(0, MAX_BOARD_NAME).join("") : name;
+const capPoints = (text: string, max: number): string => {
+  if (text.length <= max) return text;
+  const letters = Array.from(text.length > max * 2 ? text.slice(0, max * 2) : text);
+  return letters.slice(0, max).join("");
 };
 
-export function cleanBoardName(value: unknown): string | undefined {
+export const capBoardName = (name: string): string => capPoints(name, MAX_BOARD_NAME);
+
+export function cleanLabel(value: unknown, max: number): string {
   const text = typeof value === "string" ? value : "";
-  const name = capBoardName(text.replace(UNSAFE_CHARS, " ").replace(/\s+/g, " ").trim()).trim();
+  return capPoints(text.replace(UNSAFE_CHARS, " ").replace(/\s+/g, " ").trim(), max).trim();
+}
+
+export const cleanLine = (value: unknown, max: number): string =>
+  capPoints(typeof value === "string" ? value.replace(UNSAFE_CHARS, " ") : "", max);
+
+const cleanTitle = (value: unknown): string => cleanLine(value, MAX_TITLE);
+
+export function cleanBoardName(value: unknown): string | undefined {
+  const name = cleanLabel(value, MAX_BOARD_NAME);
   return name && name !== BOARD_NAME ? name : undefined;
 }
 
@@ -84,7 +97,7 @@ export function newId(prefix = "r"): string {
 }
 
 export function cleanName(value: unknown, fallback: string): string {
-  const name = (typeof value === "string" ? value : "").replace(/\s+/g, " ").trim().slice(0, MAX_NAME);
+  const name = cleanLabel(value, MAX_NAME);
   if (!name) return fallback;
   return RESERVED.has(name) ? `${name}_` : name;
 }
@@ -139,7 +152,7 @@ function coerce(type: PropertyType, value: unknown): CellValue | null {
       return typeof value === "string" && parseISODate(value) ? value : null;
     case "select":
     case "status": {
-      const name = typeof value === "string" ? value.replace(/\s+/g, " ").trim().slice(0, MAX_NAME) : "";
+      const name = cleanLabel(value, MAX_NAME);
       return name || null;
     }
   }
@@ -161,9 +174,11 @@ function normalizeOptions(type: PropertyType, input: unknown): DbOption[] {
 
 export function normalizeDatabase(input: unknown): DatabaseData {
   const source = isObject(input) ? input : {};
-  const title = typeof source.title === "string" ? source.title.slice(0, 200) : "";
+  const title = cleanTitle(source.title);
 
   const names = new Set<string>();
+  const claimed = new Set<string>();
+  const stored = new Map<DbProperty, string>();
   let properties: DbProperty[] = [];
   let hasTitle = false;
   for (const entry of Array.isArray(source.properties) ? source.properties : []) {
@@ -175,7 +190,12 @@ export function normalizeDatabase(input: unknown): DatabaseData {
     }
     const name = uniqueName(names, cleanName(entry.name, PROPERTY_LABELS[type]));
     names.add(name);
-    properties.push(isOptionType(type) ? { name, type, options: normalizeOptions(type, entry.options) } : { name, type });
+    const property: DbProperty = isOptionType(type) ? { name, type, options: normalizeOptions(type, entry.options) } : { name, type };
+    if (typeof entry.name === "string" && !claimed.has(entry.name)) {
+      claimed.add(entry.name);
+      stored.set(property, entry.name);
+    }
+    properties.push(property);
   }
   if (!hasTitle) properties.unshift({ name: uniqueName(names, "Name"), type: "title" });
   properties = [...properties.filter((p) => p.type === "title"), ...properties.filter((p) => p.type !== "title")];
@@ -187,8 +207,10 @@ export function normalizeDatabase(input: unknown): DatabaseData {
     const cells: Record<string, CellValue> = {};
     const given = isObject(raw.cells) ? raw.cells : {};
     for (const property of properties) {
-      if (!has(given, property.name)) continue;
-      const value = coerce(property.type, given[property.name]);
+      const raw = stored.get(property);
+      const key = raw !== undefined && has(given, raw) ? raw : (raw === property.name || !claimed.has(property.name)) && has(given, property.name) ? property.name : null;
+      if (key === null) continue;
+      const value = coerce(property.type, given[key]);
       if (value === null) continue;
       if (isOptionType(property.type) && !property.options!.some((o) => o.name === value)) {
         property.options!.push(property.type === "status" ? { name: value as string, group: "todo" } : { name: value as string });
@@ -203,7 +225,10 @@ export function normalizeDatabase(input: unknown): DatabaseData {
 
   const views = isObject(source.views) ? source.views : {};
   const groupable = properties.filter((p) => isOptionType(p.type));
-  const groupBy = groupable.find((p) => p.name === views.groupBy) ?? groupable[0];
+  const groupBy =
+    groupable.find((p) => typeof views.groupBy === "string" && stored.get(p) === views.groupBy) ??
+    groupable.find((p) => p.name === views.groupBy) ??
+    groupable[0];
   const active = views.active === "board" ? "board" : "table";
   const boardName = cleanBoardName(views.boardName);
   return {
@@ -255,7 +280,7 @@ const withProperty = (db: DatabaseData, name: string, change: (p: DbProperty) =>
   properties: db.properties.map((p) => (p.name === name ? change(p) : p)),
 });
 
-export const setTitle = (db: DatabaseData, title: string): DatabaseData => ({ ...db, title: title.slice(0, 200) });
+export const setTitle = (db: DatabaseData, title: string): DatabaseData => ({ ...db, title: cleanTitle(title) });
 
 export function addRow(db: DatabaseData, cells: Record<string, CellValue> = {}): { db: DatabaseData; id: string } {
   const row: DbRow = { id: newId(), cells };

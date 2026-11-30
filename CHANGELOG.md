@@ -121,6 +121,10 @@ All notable changes to note-scion are listed here. The format follows
 - A page with a long list of sub-pages no longer pushes the pages below it out of reach in the sidebar.
   Once it has more than 12 sub-pages, they scroll inside a box about 40% of the window tall, so the pages
   below it stay in view. The page you have open is also scrolled into view when the sidebar shows it.
+- Names of properties, options and databases are cleaned the same way the board name is. They are
+  capped by characters, not UTF-16 units, so an emoji at the limit is no longer cut in half, and control,
+  bidirectional-override and line-separator characters and broken surrogates become spaces. A cut emoji or a
+  NUL character made the database refuse to save the page, and the same names could arrive through Claude.
 - Screen readers now hear the `/`, `@` and Turn into menus. Focus stays in the text, so
   the text now points at the open list and at the highlighted item, and "No matching
   blocks" is read out.
