@@ -102,6 +102,9 @@ All notable changes to note-scion are listed here. The format follows
 - The date picker, the Turn into menu, the icon picker's emoji grid and the toast library
   load the first time they are used instead of with the page. About 17 kB less JavaScript
   on a page (the editor page 367 to 350 kB); nothing looks or behaves differently.
+- A board can be renamed. In a database's board view, tap the pencil next to the tab (or press F2 on the tab),
+  type a name and press Enter; Esc cancels, and an empty name goes back to "Board". The name is kept in the
+  database block (`views.boardName`), so Claude reads and writes it with the page and old boards are unchanged.
 
 ### Fixed
 

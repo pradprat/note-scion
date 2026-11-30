@@ -37,6 +37,17 @@ export interface DbRow {
 export interface DbViews {
   active: "table" | "board";
   groupBy?: string;
+  boardName?: string;
+}
+
+export const BOARD_NAME = "Board";
+const MAX_BOARD_NAME = 60;
+
+export const boardLabel = (db: DatabaseData): string => db.views.boardName || BOARD_NAME;
+
+export function cleanBoardName(value: unknown): string | undefined {
+  const name = (typeof value === "string" ? value : "").replace(/\s+/g, " ").trim().slice(0, MAX_BOARD_NAME);
+  return name && name !== BOARD_NAME ? name : undefined;
 }
 
 export interface DatabaseData {
@@ -185,7 +196,13 @@ export function normalizeDatabase(input: unknown): DatabaseData {
   const groupable = properties.filter((p) => isOptionType(p.type));
   const groupBy = groupable.find((p) => p.name === views.groupBy) ?? groupable[0];
   const active = views.active === "board" ? "board" : "table";
-  return { title, properties, rows, views: groupBy ? { active, groupBy: groupBy.name } : { active } };
+  const boardName = cleanBoardName(views.boardName);
+  return {
+    title,
+    properties,
+    rows,
+    views: { active, ...(groupBy && { groupBy: groupBy.name }), ...(boardName && { boardName }) },
+  };
 }
 
 export type NumberInput = { kind: "empty" } | { kind: "valid"; value: number } | { kind: "invalid" };
@@ -391,6 +408,11 @@ export function moveRow(
   }
   return { ...moved, rows: [...rest.slice(0, at), row, ...rest.slice(at)] };
 }
+
+export const setBoardName = (db: DatabaseData, name: string): DatabaseData => ({
+  ...db,
+  views: { ...db.views, boardName: cleanBoardName(name) },
+});
 
 export function setView(db: DatabaseData, views: Partial<DbViews>): DatabaseData {
   return { ...db, views: { ...db.views, ...views } };
