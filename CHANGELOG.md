@@ -8,6 +8,11 @@ All notable changes to note-scion are listed here. The format follows
 
 ### Added
 
+- Rename a table column header in place: double-click it, or focus it and press F2, then type. Enter or
+  clicking away saves, Esc cancels, an empty name changes nothing, and a name already used in the
+  table gets a number ("Status 2"). The values in the column stay with it. A single click still opens
+  the property menu, which has the same name field.
+
 - You can see what Claude changed on a page. Blocks Claude added or changed since you
   last saved the page get a quiet slate rule in the left margin, and the save status
   ("Claude Code edited 4m ago") opens a list of the changes in words: "Added a to-do at
