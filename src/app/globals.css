@@ -689,6 +689,7 @@ body {
   min-height: 0;
 }
 .sidebar-long-list {
+  max-height: 22rem;
   max-height: clamp(9rem, 40svh, 22rem);
   overflow-y: auto;
   scrollbar-width: thin;

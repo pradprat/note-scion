@@ -806,7 +806,7 @@ function TreeItem({ node, depth, inList = false }: { node: NoteNode; depth: numb
 
       {hasKids && (
         <SubPages open={open}>
-          <SidebarMenu className={cn("gap-0", long && "sidebar-long-list")}>
+          <SidebarMenu className={cn("gap-0", long && "sidebar-long-list")} tabIndex={long ? -1 : undefined}>
             {kids.map((child) => (
               <TreeItem key={child.id} node={child} depth={depth + 1} inList={inList || long} />
             ))}
