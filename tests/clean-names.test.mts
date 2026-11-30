@@ -109,3 +109,77 @@ describe("names reaching the database JSON", () => {
     expect(toMarkdown(fromMarkdown(again))).toBe(again);
   });
 });
+
+describe("stored names that the cleaner changes keep their cells", () => {
+  const stored = (names: string[], cells: Record<string, string>[], views: Record<string, unknown> = {}) => ({
+    title: "T",
+    properties: [{ name: "Name", type: "title" }, ...names.map((name) => ({ name, type: "text" }))],
+    rows: cells.map((c, i) => ({ id: `r${i}`, cells: { Name: `row ${i}`, ...c } })),
+    views,
+  });
+
+  test("a direction mark in a stored name keeps all cells and the group by", () => {
+    const status = "Status\u200e";
+    const db = normalizeDatabase({
+      title: "T",
+      properties: [
+        { name: "Name", type: "title" },
+        { name: status, type: "status", options: [{ name: "Done\u200f", group: "done" }, { name: "Todo" }] },
+      ],
+      rows: [
+        { id: "a", cells: { Name: "A", [status]: "Done\u200f" } },
+        { id: "b", cells: { Name: "B", [status]: "Todo" } },
+      ],
+      views: { active: "board", groupBy: status },
+    });
+    expect(db.properties[1].name).toBe("Status");
+    expect(db.rows.map((r) => r.cells.Status)).toEqual(["Done", "Todo"]);
+    expect(db.views.groupBy).toBe("Status");
+    expect(db.properties[1].options!.map((o) => o.name)).toEqual(["Done", "Todo"]);
+  });
+
+  test("a name over 120 characters, with a lone surrogate or NUL, keeps its cells", () => {
+    const long = "L".repeat(130);
+    const bad = "Bad\ud83dname";
+    const nul = "Nul\u0000name";
+    const db = normalizeDatabase(stored([long, bad, nul], [{ [long]: "1", [bad]: "2", [nul]: "3" }]));
+    expect(db.properties.map((p) => p.name)).toEqual(["Name", "L".repeat(120), "Bad name", "Nul name"]);
+    expect(Object.values(db.rows[0].cells)).toEqual(["row 0", "1", "2", "3"]);
+  });
+
+  test("two raw names that clean to the same string keep their own cells", () => {
+    const db = normalizeDatabase(stored(["Tag\u200e", "Tag\u200f", "Tag"], [{ "Tag\u200e": "a", "Tag\u200f": "b", Tag: "c" }]));
+    expect(db.properties.map((p) => p.name)).toEqual(["Name", "Tag", "Tag 2", "Tag 3"]);
+    expect(db.rows[0].cells).toEqual({ Name: "row 0", Tag: "a", "Tag 2": "b", "Tag 3": "c" });
+  });
+
+  test("a duplicated plain name does not copy its cells into both properties", () => {
+    const db = normalizeDatabase(stored(["Tag", "Tag"], [{ Tag: "only" }]));
+    expect(db.rows[0].cells).toEqual({ Name: "row 0", Tag: "only" });
+  });
+
+  test("input that already uses the cleaned name still works", () => {
+    const db = normalizeDatabase(stored(["Status\u200e"], [{ Status: "x" }], { groupBy: "Status" }));
+    expect(db.rows[0].cells.Status).toBe("x");
+    const both = normalizeDatabase(stored(["Tag\u200e", "Tag"], [{ Tag: "mine" }]));
+    expect(both.rows[0].cells).toEqual({ Name: "row 0", "Tag 2": "mine" });
+  });
+
+  test("an option value with a direction mark stays in its lane and adds no option", () => {
+    const db = normalizeDatabase({
+      title: "T",
+      properties: [{ name: "Name", type: "title" }, { name: "S", type: "select", options: [{ name: "Alpha" }] }],
+      rows: [{ id: "a", cells: { Name: "A", S: "Alpha\u200e" } }],
+      views: { active: "board", groupBy: "S" },
+    });
+    expect(db.rows[0].cells.S).toBe("Alpha");
+    expect(db.properties[1].options!.map((o) => o.name)).toEqual(["Alpha"]);
+  });
+
+  test("old data round trips and normalizing twice changes nothing", () => {
+    const once = normalizeDatabase(stored(["Status\u200e", "x".repeat(130)], [{ "Status\u200e": "s", ["x".repeat(130)]: "t" }], { groupBy: "Status\u200e" }));
+    const twice = normalizeDatabase(JSON.parse(JSON.stringify(once)));
+    expect(twice).toEqual(once);
+    expect(Object.values(once.rows[0].cells)).toEqual(["row 0", "s", "t"]);
+  });
+});

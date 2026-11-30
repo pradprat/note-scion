@@ -16,6 +16,7 @@ import {
   updatePage,
   type UpdateResult,
 } from "@/lib/db";
+import { cleanLine } from "@/lib/database-model";
 import { disconnectClient } from "@/lib/oauth";
 import type { NoteNode, NotePage, NotePatch, SearchHit } from "@/lib/types";
 
@@ -31,7 +32,7 @@ export async function createPageAction(
   await requireSession();
   if (parentId !== null && !isPageId(parentId)) throw new Error("Invalid parent");
   const node = await createPage(parentId);
-  const clean = typeof title === "string" ? title.replace(/\n/g, " ").trim().slice(0, MAX_TITLE) : "";
+  const clean = typeof title === "string" ? cleanLine(title, MAX_TITLE).trim() : "";
   if (!clean) return node;
   await updatePage(node.id, { title: clean }, "owner");
   return { ...node, title: clean };
@@ -56,7 +57,7 @@ export async function updatePageAction(
   const clean: NotePatch = {};
   if (patch.title !== undefined) {
     if (typeof patch.title !== "string") throw new Error("Invalid title");
-    clean.title = patch.title.slice(0, MAX_TITLE);
+    clean.title = cleanLine(patch.title, MAX_TITLE);
   }
   if (patch.icon !== undefined) {
     if (patch.icon !== null && (typeof patch.icon !== "string" || patch.icon.length > MAX_ICON)) {

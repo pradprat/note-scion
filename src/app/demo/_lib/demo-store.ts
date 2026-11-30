@@ -1,5 +1,6 @@
 import type { JSONContent } from "@tiptap/core";
 import type { UpdateResult } from "@/lib/db";
+import { cleanLine } from "@/lib/database-model";
 import { snippetAround } from "@/lib/snippet";
 import type { NoteNode, NotePage, NotePatch, SearchHit, TrashItem } from "@/lib/types";
 import type { MoveResult } from "../../actions";
@@ -295,7 +296,7 @@ export function createDemoBackend(): NotesBackend {
       const page: StoredPage = {
         id: crypto.randomUUID(),
         parentId,
-        title: (title ?? "").replace(/\n/g, " ").trim().slice(0, MAX_TITLE),
+        title: cleanLine(title ?? "", MAX_TITLE).trim(),
         icon: null,
         position: nextPosition(pages, parentId),
         content: null,
@@ -320,7 +321,7 @@ export function createDemoBackend(): NotesBackend {
       }
       const next: StoredPage = {
         ...page,
-        ...(patch.title !== undefined && { title: patch.title.slice(0, MAX_TITLE) }),
+        ...(patch.title !== undefined && { title: cleanLine(patch.title, MAX_TITLE) }),
         ...(patch.icon !== undefined && { icon: patch.icon }),
         ...(patch.content !== undefined && { content: patch.content }),
         updatedAt: stamp(),
