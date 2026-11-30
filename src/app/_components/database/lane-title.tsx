@@ -1,0 +1,105 @@
+"use client";
+
+import { useRef, useState, type PointerEvent } from "react";
+import { cn } from "@/lib/utils";
+
+const TAP_GAP_MS = 350;
+const TAP_SLOP_PX = 24;
+
+function useDoubleTap(onDouble: () => void) {
+  const last = useRef<{ at: number; x: number; y: number } | null>(null);
+  return (event: PointerEvent) => {
+    if (event.pointerType === "mouse") return;
+    const now = Date.now();
+    const before = last.current;
+    if (before && now - before.at <= TAP_GAP_MS && Math.hypot(event.clientX - before.x, event.clientY - before.y) <= TAP_SLOP_PX) {
+      last.current = null;
+      onDouble();
+    } else {
+      last.current = { at: now, x: event.clientX, y: event.clientY };
+    }
+  };
+}
+
+export function LaneTitle({ name, onRename }: { name: string; onRename: (to: string) => void }) {
+  const [editing, setEditing] = useState(false);
+  const [draft, setDraft] = useState(name);
+  const open = useRef(false);
+  const text = useRef(name);
+  const box = useRef<HTMLDivElement>(null);
+
+  const start = () => {
+    if (open.current) return;
+    open.current = true;
+    text.current = name;
+    setDraft(name);
+    setEditing(true);
+  };
+
+  const finish = (how: "enter" | "escape" | "blur") => {
+    if (!open.current) return;
+    open.current = false;
+    setEditing(false);
+    const next = text.current.trim();
+    if (how !== "escape" && next && next !== name) onRename(next);
+    if (how !== "blur") requestAnimationFrame(() => box.current?.querySelector<HTMLElement>("button")?.focus());
+  };
+
+  const tap = useDoubleTap(start);
+
+  if (editing) {
+    return (
+      <div ref={box} className="min-w-0 flex-1">
+        <input
+          autoFocus
+          value={draft}
+          aria-label={`Rename lane ${name}`}
+          onFocus={(event) => event.currentTarget.select()}
+          onChange={(event) => {
+            text.current = event.target.value;
+            setDraft(event.target.value);
+          }}
+          onBlur={() => finish("blur")}
+          onKeyDown={(event) => {
+            if (event.key === "Enter") {
+              event.preventDefault();
+              if (!event.repeat) finish("enter");
+            } else if (event.key === "Escape") {
+              event.preventDefault();
+              event.stopPropagation();
+              finish("escape");
+            }
+          }}
+          className="h-7 w-full min-w-0 text-ellipsis rounded bg-background px-1 text-sm font-medium outline-none focus-visible:ring-2 focus-visible:ring-ring [@media(pointer:coarse)]:h-11 [@media(pointer:coarse)]:text-base"
+        />
+      </div>
+    );
+  }
+
+  return (
+    <div ref={box} className="min-w-0 flex-1">
+      <h4 className="min-w-0 text-sm font-medium">
+        <button
+          type="button"
+          aria-label={`Rename lane ${name}. Press Enter or F2, or double-tap`}
+          aria-keyshortcuts="Enter F2"
+          onPointerUp={tap}
+          onDoubleClick={start}
+          onKeyDown={(event) => {
+            if (event.key === "F2" || event.key === "Enter" || event.key === " ") {
+              event.preventDefault();
+              if (!event.repeat) start();
+            }
+          }}
+          style={{ touchAction: "manipulation" }}
+          className={cn(
+            "block w-full min-w-0 cursor-text select-none truncate rounded px-1 text-left outline-none focus-visible:ring-2 focus-visible:ring-ring",
+            "[@media(pointer:coarse)]:min-h-11"
+          )}
+        >
+          {name}
+        </button>
+      </h4>
+    </div>
+  );
+}
