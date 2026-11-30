@@ -38,9 +38,10 @@ bun dev
    bun run lint
    bun run test
    bun run build
+   bun run check:markdown
    ```
 
-   `bun run test` needs no database: the MCP endpoint and the save logic run against an
+   `bun run test` and `bun run check:markdown` need no database: the MCP endpoint and the save logic run against an
    in-memory fake (`tests/support/fake-db.mts`). If you change a query in `src/lib/db.ts`
    or `src/lib/oauth.ts`, update the fake to match, or the tests will say they don't know it.
 
@@ -50,7 +51,8 @@ bun dev
 6. Open a pull request that says what changed and how you tested it. Screenshots help for
    anything visible.
 
-CI runs the same four checks on every pull request.
+CI runs typecheck, lint, test and build on every pull request. It does not run
+`check:markdown` yet, so run that one yourself.
 
 ## Things to keep in mind
 

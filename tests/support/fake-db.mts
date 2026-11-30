@@ -103,7 +103,42 @@ function createFakeDb(): FakeDb {
     return ids;
   };
 
+  const likeToRegExp = (pattern: string) => {
+    let source = "";
+    for (let i = 0; i < pattern.length; i++) {
+      const c = pattern[i];
+      if (c === "\\") source += (pattern[++i] ?? "").replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+      else if (c === "%") source += "[\\s\\S]*";
+      else if (c === "_") source += "[\\s\\S]";
+      else source += c.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+    }
+    return new RegExp(`^${source}$`, "i");
+  };
+  const textsIn = (value: unknown, out: string[] = []): string[] => {
+    if (Array.isArray(value)) for (const item of value) textsIn(item, out);
+    else if (value && typeof value === "object") {
+      for (const [key, item] of Object.entries(value)) {
+        if (key === "text" && typeof item === "string") out.push(item);
+        else textsIn(item, out);
+      }
+    }
+    return out;
+  };
+
   const statements: [RegExp, (p: Params) => unknown[]][] = [
+    [
+      /^select id, parent_id, title, icon, position, \(select t #>> '\{\}' from jsonb_path_query\(p\.content, 'strict \$\.\*\*\.text'\) t where t #>> '\{\}' ilike \$1 limit 1\) as hit_text from notes_pages p where p\.deleted_at is null and \(p\.title ilike \$2 or exists \( select 1 from jsonb_path_query\(p\.content, 'strict \$\.\*\*\.text'\) t where t #>> '\{\}' ilike \$3 \)\) order by p\.updated_at desc limit \$4$/,
+      ([pattern, , , limit]) => {
+        const like = likeToRegExp(pattern as string);
+        return db.pages
+          .filter(live)
+          .map((row) => ({ row, hit: textsIn(row.content).find((t) => like.test(t)) }))
+          .filter(({ row, hit }) => like.test(row.title) || hit !== undefined)
+          .sort((a, b) => b.row.updated_at.getTime() - a.row.updated_at.getTime())
+          .slice(0, limit as number)
+          .map(({ row, hit }) => ({ ...node(row), hit_text: hit ?? null }));
+      },
+    ],
     [
       /^select id, parent_id, title, icon, position from notes_pages where deleted_at is null order by position, created_at$/,
       () =>
