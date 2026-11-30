@@ -45,8 +45,17 @@ const MAX_BOARD_NAME = 60;
 
 export const boardLabel = (db: DatabaseData): string => db.views.boardName || BOARD_NAME;
 
+const UNSAFE_CHARS =
+  /[\u0000-\u001f\u007f-\u009f\u061c\u200e\u200f\u2028\u2029\u202a-\u202e\u2066-\u2069\ufeff]|[\ud800-\udbff](?![\udc00-\udfff])|(?<![\ud800-\udbff])[\udc00-\udfff]/g;
+
+export const capBoardName = (name: string): string => {
+  const letters = Array.from(name);
+  return letters.length > MAX_BOARD_NAME ? letters.slice(0, MAX_BOARD_NAME).join("") : name;
+};
+
 export function cleanBoardName(value: unknown): string | undefined {
-  const name = (typeof value === "string" ? value : "").replace(/\s+/g, " ").trim().slice(0, MAX_BOARD_NAME);
+  const text = typeof value === "string" ? value : "";
+  const name = capBoardName(text.replace(UNSAFE_CHARS, " ").replace(/\s+/g, " ").trim()).trim();
   return name && name !== BOARD_NAME ? name : undefined;
 }
 
@@ -409,10 +418,11 @@ export function moveRow(
   return { ...moved, rows: [...rest.slice(0, at), row, ...rest.slice(at)] };
 }
 
-export const setBoardName = (db: DatabaseData, name: string): DatabaseData => ({
-  ...db,
-  views: { ...db.views, boardName: cleanBoardName(name) },
-});
+export function setBoardName(db: DatabaseData, name: string): DatabaseData {
+  const { boardName: _previous, ...views } = db.views;
+  const boardName = cleanBoardName(name);
+  return { ...db, views: boardName ? { ...views, boardName } : views };
+}
 
 export function setView(db: DatabaseData, views: Partial<DbViews>): DatabaseData {
   return { ...db, views: { ...db.views, ...views } };

@@ -7,6 +7,7 @@ import { cn } from "@/lib/utils";
 import { toAttrs } from "@/lib/database";
 import {
   boardLabel,
+  capBoardName,
   cleanBoardName,
   groupableProperties,
   groupProperty,
@@ -46,7 +47,10 @@ function BoardNameField({ value, onDone }: { value: string; onDone: (name: strin
       defaultValue={value}
       aria-label="Board name"
       placeholder="Board"
-      maxLength={60}
+      onChange={(event) => {
+        const capped = capBoardName(event.currentTarget.value);
+        if (capped !== event.currentTarget.value) event.currentTarget.value = capped;
+      }}
       onBlur={(event) => finish(event.currentTarget.value)}
       onKeyDown={(event) => {
         event.stopPropagation();
