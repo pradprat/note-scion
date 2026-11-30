@@ -37,6 +37,26 @@ export interface DbRow {
 export interface DbViews {
   active: "table" | "board";
   groupBy?: string;
+  boardName?: string;
+}
+
+export const BOARD_NAME = "Board";
+const MAX_BOARD_NAME = 60;
+
+export const boardLabel = (db: DatabaseData): string => db.views.boardName || BOARD_NAME;
+
+const UNSAFE_CHARS =
+  /[\u0000-\u001f\u007f-\u009f\u061c\u200e\u200f\u2028\u2029\u202a-\u202e\u2066-\u2069\ufeff]|[\ud800-\udbff](?![\udc00-\udfff])|(?<![\ud800-\udbff])[\udc00-\udfff]/g;
+
+export const capBoardName = (name: string): string => {
+  const letters = Array.from(name);
+  return letters.length > MAX_BOARD_NAME ? letters.slice(0, MAX_BOARD_NAME).join("") : name;
+};
+
+export function cleanBoardName(value: unknown): string | undefined {
+  const text = typeof value === "string" ? value : "";
+  const name = capBoardName(text.replace(UNSAFE_CHARS, " ").replace(/\s+/g, " ").trim()).trim();
+  return name && name !== BOARD_NAME ? name : undefined;
 }
 
 export interface DatabaseData {
@@ -185,7 +205,13 @@ export function normalizeDatabase(input: unknown): DatabaseData {
   const groupable = properties.filter((p) => isOptionType(p.type));
   const groupBy = groupable.find((p) => p.name === views.groupBy) ?? groupable[0];
   const active = views.active === "board" ? "board" : "table";
-  return { title, properties, rows, views: groupBy ? { active, groupBy: groupBy.name } : { active } };
+  const boardName = cleanBoardName(views.boardName);
+  return {
+    title,
+    properties,
+    rows,
+    views: { active, ...(groupBy && { groupBy: groupBy.name }), ...(boardName && { boardName }) },
+  };
 }
 
 export type NumberInput = { kind: "empty" } | { kind: "valid"; value: number } | { kind: "invalid" };
@@ -390,6 +416,12 @@ export function moveRow(
     at = last < 0 ? rest.length : last + 1;
   }
   return { ...moved, rows: [...rest.slice(0, at), row, ...rest.slice(at)] };
+}
+
+export function setBoardName(db: DatabaseData, name: string): DatabaseData {
+  const { boardName: _previous, ...views } = db.views;
+  const boardName = cleanBoardName(name);
+  return { ...db, views: boardName ? { ...views, boardName } : views };
 }
 
 export function setView(db: DatabaseData, views: Partial<DbViews>): DatabaseData {
