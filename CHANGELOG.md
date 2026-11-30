@@ -8,6 +8,11 @@ All notable changes to note-scion are listed here. The format follows
 
 ### Added
 
+- Rename a board lane in place: double-tap (or double-click) the lane title, or focus it and press F2.
+  Enter or tapping away saves, Esc cancels, and an empty name changes nothing. It renames that option
+  of the group-by property, so the cards in the lane, the table's cells and the option list follow in
+  one step. A name already used by another option gets a number. The "No ..." lane is not renamable.
+
 - Rename a table column header in place: double-click it, or focus it and press F2, then type. Enter or
   clicking away saves, Esc cancels, an empty name changes nothing, and a name already used in the
   table gets a number ("Status 2"). The values in the column stay with it. A single click still opens

@@ -10,11 +10,14 @@ import {
   cellOf,
   groupProperty,
   moveRow,
+  renameOption,
   setCell,
   type DatabaseData,
   type DbRow,
 } from "@/lib/database-model";
 import { CellSummary, StatusIcon } from "./cells";
+import { LaneTitle } from "./lane-title";
+import { useStableKeys } from "./stable-keys";
 import type { Apply } from "./table-view";
 
 interface Drop {
@@ -29,6 +32,7 @@ export function BoardView({ db, apply, openRow }: { db: DatabaseData; apply: App
   const [lifted, setLifted] = useState<string | null>(null);
   const [drop, setDrop] = useState<Drop | null>(null);
   const property = groupProperty(db);
+  const keys = useStableKeys();
 
   const [moreRight, setMoreRight] = useState(false);
   const measure = () => {
@@ -88,6 +92,15 @@ export function BoardView({ db, apply, openRow }: { db: DatabaseData; apply: App
     });
     return { column, before: next?.dataset.card ?? null };
   };
+
+  const renameLane = (from: string, to: string) =>
+    apply((now) => {
+      const next = renameOption(now, property.name, from, to);
+      const index = now.properties.find((p) => p.name === property.name)?.options?.findIndex((o) => o.name === from) ?? -1;
+      const renamed = next.properties.find((p) => p.name === property.name)?.options?.[index]?.name;
+      if (renamed && renamed !== from) keys.renamed(from, renamed);
+      return next;
+    });
 
   const clear = () => {
     dragging.current = null;
@@ -169,7 +182,7 @@ export function BoardView({ db, apply, openRow }: { db: DatabaseData; apply: App
         const over = drop?.column === column.key;
         return (
           <section
-            key={column.key ?? "(none)"}
+            key={column.key === null ? "\0none" : keys.keyOf(column.key)}
             aria-label={`${name}, ${column.rows.length} ${column.rows.length === 1 ? "card" : "cards"}`}
             onDragOver={(event) => {
               if (!dragging.current) return;
@@ -195,7 +208,11 @@ export function BoardView({ db, apply, openRow }: { db: DatabaseData; apply: App
           >
             <header className="mb-2 flex items-center gap-1.5 px-1">
               {column.key !== null && property.type === "status" && <StatusIcon group={column.group} />}
-              <h4 className="min-w-0 flex-1 truncate text-sm font-medium">{name}</h4>
+              {column.key === null ? (
+                <h4 className="min-w-0 flex-1 truncate text-sm font-medium">{name}</h4>
+              ) : (
+                <LaneTitle name={column.key} onRename={(to) => renameLane(column.key!, to)} />
+              )}
               <span className="text-xs tabular-nums text-muted-foreground">{column.rows.length}</span>
               <button
                 type="button"
