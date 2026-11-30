@@ -688,6 +688,16 @@ body {
 .sidebar-sub-pages > * {
   min-height: 0;
 }
+.sidebar-long-list {
+  max-height: 22rem;
+  max-height: clamp(9rem, 40svh, 22rem);
+  overflow-y: auto;
+  scrollbar-width: thin;
+  padding-block: 2px;
+}
+.sidebar-long-list > * {
+  flex-shrink: 0;
+}
 .sidebar-sub-pages[data-moving] > * {
   overflow: hidden;
 }
