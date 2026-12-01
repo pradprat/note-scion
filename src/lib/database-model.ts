@@ -450,6 +450,19 @@ export function moveOption(db: DatabaseData, propertyName: string, name: string,
   });
 }
 
+/** Put the option `name` at index `to` (clamped) of the property's options. The one order for the board, table and menus. */
+export function moveOptionTo(db: DatabaseData, propertyName: string, name: string, to: number): DatabaseData {
+  const property = db.properties.find((p) => p.name === propertyName);
+  const options = property?.options;
+  const from = options?.findIndex((o) => o.name === name) ?? -1;
+  if (!options || from < 0) return db;
+  const at = Math.max(0, Math.min(options.length - 1, Math.trunc(to) || 0));
+  if (at === from) return db;
+  const next = [...options];
+  next.splice(at, 0, next.splice(from, 1)[0]);
+  return withProperty(db, propertyName, (p) => ({ ...p, options: next }));
+}
+
 export function moveRow(
   db: DatabaseData,
   rowId: string,
