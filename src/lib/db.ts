@@ -1,5 +1,6 @@
 import { neon, type NeonQueryFunction } from "@neondatabase/serverless";
 import type { JSONContent } from "@tiptap/core";
+import { cache } from "react";
 import { revalidateTag, unstable_cache } from "next/cache";
 import type { ImageType } from "./images";
 import { snippetAround } from "./snippet";
@@ -60,9 +61,7 @@ export async function getFirstRootPageId(): Promise<string | null> {
   return first?.id ?? null;
 }
 
-export async function getPage(id: string): Promise<NotePage | null> {
-  return loadPage(id);
-}
+export const getPage = cache(async (id: string): Promise<NotePage | null> => loadPage(id));
 
 export async function loadPage(id: string): Promise<NotePage | null> {
   if (!isPageId(id)) return null;
