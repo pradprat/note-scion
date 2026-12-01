@@ -208,7 +208,8 @@ so every demo route is a static file and visitors never cost a server render.
 
 Next.js 15 (App Router, server actions), React 19, Tailwind CSS with
 [shadcn/ui](https://ui.shadcn.com), [Tiptap 3](https://tiptap.dev), and the
-[MCP TypeScript SDK](https://github.com/modelcontextprotocol/typescript-sdk). All data is
+[MCP TypeScript SDK](https://github.com/modelcontextprotocol/typescript-sdk) v2, which serves
+both the 2026-07-28 MCP protocol and older clients. All data is
 one `notes_pages` table, a `notes_images` table for pictures, a `notes_image_uploads`
 table for one-time upload links, and three OAuth tables
 ([`scripts/schema.sql`](scripts/schema.sql)).

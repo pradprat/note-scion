@@ -103,6 +103,11 @@ All notable changes to note-scion are listed here. The format follows
 - When the MCP endpoint rejects a request as malformed (a 400 from the MCP SDK), the
   reason is written to the function log, as in `mcp POST rejected: Parse error`. The log
   has no request body and no token.
+- The MCP endpoint speaks the 2026-07-28 MCP protocol (MCP TypeScript SDK v2,
+  `@modelcontextprotocol/server`). Claude Code opens with a `server/discover` probe in
+  that protocol. The v1 SDK refused it with a 400, so Claude Code fell back to the older
+  handshake: five requests per connection, one of them an error. It now connects in
+  three requests with no error. Older clients still use the handshake and behave as before.
 - The MCP tools now tell Claude that page bodies can hold Markdown tables and dates
   written as `@YYYY-MM-DD`, which the app shows as date chips. Both already worked, but
   Claude wasn't told about them.

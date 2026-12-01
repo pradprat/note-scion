@@ -509,3 +509,48 @@ describe("GET", () => {
     expect(response.status).toBe(401);
   });
 });
+
+describe("2026-07-28 protocol", () => {
+  const META = {
+    "io.modelcontextprotocol/protocolVersion": "2026-07-28",
+    "io.modelcontextprotocol/clientInfo": { name: "probe", version: "1" },
+    "io.modelcontextprotocol/clientCapabilities": {},
+  };
+  const modern = async (method: string, params: Record<string, unknown> = {}) => {
+    const request = new Request(ENDPOINT, {
+      method: "POST",
+      headers: {
+        "content-type": "application/json",
+        accept: "application/json, text/event-stream",
+        "mcp-protocol-version": "2026-07-28",
+        "mcp-method": method,
+        ...(typeof params.name === "string" ? { "mcp-name": params.name } : {}),
+        authorization: `Bearer ${STATIC_TOKEN}`,
+      },
+      body: JSON.stringify({ jsonrpc: "2.0", id: nextId++, method, params: { ...params, _meta: META } }),
+    });
+    return POST(request);
+  };
+
+  test("server/discover is answered, not refused", async () => {
+    const response = await modern("server/discover");
+    expect(response.status).toBe(200);
+    const reply = (await response.json()) as { result?: unknown; error?: unknown };
+    expect(reply.error).toBeUndefined();
+    expect(reply.result).toBeDefined();
+  });
+
+  test("tools are listed and called without an initialize handshake", async () => {
+    const list = (await (await modern("tools/list")).json()) as { result: { tools: { name: string }[] } };
+    expect(list.result.tools.map((tool) => tool.name)).toContain("list_pages");
+    const reply = (await (await modern("tools/call", { name: "list_pages", arguments: {} })).json()) as {
+      result: { content: { text: string }[] };
+    };
+    expect(reply.result.content[0].text).toBe("The workspace is empty.");
+  });
+
+  test("a request without a token is still refused", async () => {
+    const response = await send({ jsonrpc: "2.0", id: 1, method: "server/discover", params: { _meta: META } }, null);
+    expect(response.status).toBe(401);
+  });
+});
