@@ -162,6 +162,8 @@ All notable changes to note-scion are listed here. The format follows
 
 ### Fixed
 
+- A selected full-width database no longer leaves an empty outlined frame at the old text-column position: the selection ring now follows the database block itself.
+
 - A page with a long list of sub-pages no longer pushes the pages below it out of reach in the sidebar.
   Once it has more than 12 sub-pages, they scroll inside a box about 40% of the window tall, so the pages
   below it stay in view. The page you have open is also scrolled into view when the sidebar shows it.
