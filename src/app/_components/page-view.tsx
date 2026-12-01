@@ -38,6 +38,8 @@ const SAVE_DELAY = 800;
 
 const newer = (a: string, b: string) => Date.parse(a) > Date.parse(b);
 
+const lastSaved = new Map<string, string>();
+
 const HoldSavesContext = createContext<(held: boolean) => void>(() => {});
 export const useHoldSaves = () => useContext(HoldSavesContext);
 
@@ -81,6 +83,7 @@ function useAutosave(page: NotePage, applyRemote: (page: NotePage) => void) {
           );
           if (result.status === "saved") {
             base.current = result.updatedAt;
+            lastSaved.set(page.id, result.updatedAt);
             if (patch.content !== undefined) stored.current = comparable(patch.content);
             storedPage.current = { ...storedPage.current, ...patch };
             blocked.current = false;
@@ -163,6 +166,13 @@ function useAutosave(page: NotePage, applyRemote: (page: NotePage) => void) {
     applyRemote(latest);
     setStatus("saved");
   }, [backend, page.id, applyRemote]);
+
+  useEffect(() => {
+    const saved = lastSaved.get(page.id);
+    if (!saved || !newer(saved, page.updatedAt)) return;
+    if (inFlight.current || Object.keys(pending.current).length > 0) return;
+    void loadLatest();
+  }, [page.id, page.updatedAt, loadLatest]);
 
   const keepMine = useCallback(() => flush(true), [flush]);
 

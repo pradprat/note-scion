@@ -59,6 +59,12 @@ All notable changes to note-scion are listed here. The format follows
 
 ### Changed
 
+- Autosave is much cheaper on the server. A save used to make the server render the whole
+  page and the page tree again and send them back with the reply, every time you paused
+  typing. Page bodies are no longer cached on the server, so a save changes nothing that
+  needs refreshing and the reply is just the new version. Only a title or icon change, a
+  move or the trash still refreshes the page tree. If you go back to a page and the browser
+  still holds an older copy than the one you saved, the newest version is loaded.
 - The MCP tools now tell Claude that page bodies can hold Markdown tables and dates
   written as `@YYYY-MM-DD`, which the app shows as date chips. Both already worked, but
   Claude wasn't told about them.

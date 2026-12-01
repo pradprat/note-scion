@@ -39,11 +39,9 @@ function toNode(row: Row): NoteNode {
 }
 
 const TREE_TAG = "notes-tree";
-const PAGES_TAG = "notes-pages";
-const pageTag = (id: string) => `notes-page-${id}`;
 
-function invalidate(...tags: string[]) {
-  for (const tag of tags) revalidateTag(tag);
+function invalidateTree() {
+  revalidateTag(TREE_TAG);
 }
 
 async function loadTree(): Promise<NoteNode[]> {
@@ -63,8 +61,7 @@ export async function getFirstRootPageId(): Promise<string | null> {
 }
 
 export async function getPage(id: string): Promise<NotePage | null> {
-  if (!isPageId(id)) return null;
-  return unstable_cache(() => loadPage(id), ["notes-page", id], { tags: [PAGES_TAG, pageTag(id)] })();
+  return loadPage(id);
 }
 
 export async function loadPage(id: string): Promise<NotePage | null> {
@@ -103,7 +100,7 @@ export async function createPage(parentId: string | null): Promise<NoteNode> {
        or exists (select 1 from notes_pages where id = ${parentId}::uuid and deleted_at is null)
     returning id, parent_id, title, icon, position`;
   if (!rows[0]) throw new PageNotFoundError("The parent page doesn't exist or is in the trash");
-  invalidate(TREE_TAG);
+  invalidateTree();
   return toNode(rows[0]);
 }
 
@@ -145,7 +142,7 @@ export async function updatePage(
            or date_trunc('milliseconds', updated_at) = ${expectedUpdatedAt}::timestamptz)
     returning updated_at`;
   if (rows[0]) {
-    invalidate(pageTag(id), ...(hasTitle || hasIcon ? [TREE_TAG] : []));
+    if (hasTitle || hasIcon) invalidateTree();
     return { status: "saved", updatedAt: iso(rows[0].updated_at) };
   }
   const exists = await sql()`select 1 from notes_pages where id = ${id} and deleted_at is null`;
@@ -155,7 +152,6 @@ export async function updatePage(
 export async function markReviewed(id: string): Promise<void> {
   if (!isPageId(id)) return;
   await sql()`update notes_pages set mcp_base = null where id = ${id} and mcp_base is not null`;
-  invalidate(pageTag(id));
 }
 
 export async function searchPages(query: string, limit = 20): Promise<SearchHit[]> {
@@ -209,7 +205,7 @@ export async function movePage(id: string, parentId: string | null, position?: n
     where id = ${id} and deleted_at is null
     returning id`;
   if (!rows[0]) throw new MoveError("That page doesn't exist or is in the trash");
-  invalidate(TREE_TAG, pageTag(id));
+  invalidateTree();
 }
 
 export async function trashPage(id: string): Promise<number> {
@@ -222,7 +218,7 @@ export async function trashPage(id: string): Promise<number> {
     update notes_pages set deleted_at = now()
     where id in (select id from subtree)
     returning id`;
-  if (rows.length) invalidate(TREE_TAG, PAGES_TAG);
+  if (rows.length) invalidateTree();
   return rows.length;
 }
 
@@ -241,7 +237,7 @@ export async function restorePage(id: string): Promise<NoteNode | null> {
     where id in (select id from subtree)
     returning id`;
   if (!rows.length) return null;
-  invalidate(TREE_TAG, PAGES_TAG);
+  invalidateTree();
 
   const placed = await sql()`
     update notes_pages p set
