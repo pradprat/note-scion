@@ -89,6 +89,11 @@ All notable changes to note-scion are listed here. The format follows
   It used to reload on every return to the tab or window, even after a quick glance at
   another app, so it re-rendered the whole app on the server. Leaving to ask Claude for an
   edit still brings the edit in when you come back.
+- The sidebar no longer loads every page it shows in advance. Each visible page row,
+  plus Trash and Connected apps, used to ask the server for that page as soon as it
+  appeared, so one load of the app made a server render for each row. A page now loads
+  ahead only when the pointer rests on its row for a moment (120 ms), and passing over
+  rows loads nothing.
 - The MCP tools now tell Claude that page bodies can hold Markdown tables and dates
   written as `@YYYY-MM-DD`, which the app shows as date chips. Both already worked, but
   Claude wasn't told about them.
