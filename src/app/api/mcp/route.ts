@@ -1,6 +1,10 @@
 import { createHash, timingSafeEqual } from "node:crypto";
-import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
-import { WebStandardStreamableHTTPServerTransport } from "@modelcontextprotocol/sdk/server/webStandardStreamableHttp.js";
+import {
+  createMcpHandler,
+  isLegacyRequest,
+  McpServer,
+  WebStandardStreamableHTTPServerTransport,
+} from "@modelcontextprotocol/server";
 import { z } from "zod";
 import {
   createPage,
@@ -131,7 +135,7 @@ function buildServer(origin: string, writer: Writer): McpServer {
     {
       title: "Search pages",
       description: "Find pages whose title or body contains the text (case-insensitive).",
-      inputSchema: { query: z.string().min(1).max(200).describe("Text to look for") },
+      inputSchema: z.object({ query: z.string().min(1).max(200).describe("Text to look for") }),
       annotations: { readOnlyHint: true },
     },
     async ({ query }) => {
@@ -146,7 +150,7 @@ function buildServer(origin: string, writer: Writer): McpServer {
     {
       title: "Read page",
       description: "Read a page's title, icon, location and full body as Markdown.",
-      inputSchema: { id: pageId },
+      inputSchema: z.object({ id: pageId }),
       annotations: { readOnlyHint: true },
     },
     async ({ id }) => {
@@ -173,12 +177,12 @@ function buildServer(origin: string, writer: Writer): McpServer {
       title: "Create page",
       description:
         "Create a new page, optionally inside another page, with an optional Markdown body. A page created inside another one is filed under it in the page tree, but nothing is added to the parent's body. To show a link to it there, add a line that is only [Title](/<id>) to the parent with update_page (mode 'append' adds it at the end).",
-      inputSchema: {
+      inputSchema: z.object({
         title: z.string().max(MAX_TITLE).describe(`Page title. ${TITLE_DATES}`),
         markdown: markdownInput("Page body").optional(),
         icon: z.string().max(MAX_ICON).optional().describe("A single emoji, e.g. 📝"),
         parentId: parentIdInput,
-      },
+      }),
     },
     async ({ title, markdown, icon, parentId }) => {
       const parent = parentId ?? null;
@@ -198,7 +202,7 @@ function buildServer(origin: string, writer: Writer): McpServer {
       title: "Update page",
       description:
         "Change a page's title, icon or body. The body is replaced by default; set mode to 'append' to add to the end. Omitted fields are left as they are. A line that is only a link to a page, like [Title](/<id>), becomes a sub-page block that shows that page's live title; keep those lines as they are when rewriting a body. Keep picture lines, like ![description](/api/images/<id>), exactly as they are too: dropping one deletes the picture from the page. Keep <details> toggles as they are too, with their \`open\` attribute, unless asked to change them; read_page shows whether each is open. Do not remove or rewrite a ```note-database block (a database) unless asked: mode 'append' never touches one, but a replace must include every database in the body exactly as read. Write a date as @YYYY-MM-DD (for example @2026-11-12) to make it a date the app shows as Today, Tomorrow or the date. A date is only a date: it never links to a page, even one titled with that date; link pages with [Title](/<id>).",
-      inputSchema: {
+      inputSchema: z.object({
         id: pageId,
         title: z.string().max(MAX_TITLE).optional().describe(`New title. ${TITLE_DATES}`),
         icon: z
@@ -212,7 +216,7 @@ function buildServer(origin: string, writer: Writer): McpServer {
           .enum(["replace", "append"])
           .optional()
           .describe("How to apply markdown: replace the body (default) or append to it"),
-      },
+      }),
       annotations: { destructiveHint: true },
     },
     async ({ id, title, icon, markdown, mode }) => {
@@ -245,9 +249,9 @@ function buildServer(origin: string, writer: Writer): McpServer {
       title: "Read image",
       description:
         "Look at a picture on a page. read_page shows pictures as ![description](/api/images/<id>); pass that path or just the id. Returns the image itself.",
-      inputSchema: {
+      inputSchema: z.object({
         image: z.string().max(300).describe("The image's id, or its path /api/images/<id> exactly as read_page shows it"),
-      },
+      }),
       annotations: { readOnlyHint: true },
     },
     async ({ image }) => {
@@ -264,11 +268,11 @@ function buildServer(origin: string, writer: Writer): McpServer {
     {
       title: "Add image",
       description: `Add a picture to the end of a page. Pass the picture as base64 (PNG, JPEG, WebP or GIF, up to ${MAX_MCP_IMAGE_BYTES / 1_000_000} MB; not SVG) and the page id. It is kept by the app and shown on the page as its own block; read_page then shows it as ![description](/api/images/<id>). Shrink large pictures first: nothing is resized here. For a picture saved as a file, use start_image_upload instead: it takes the file as it is, and base64 written out by hand comes out corrupted.`,
-      inputSchema: {
+      inputSchema: z.object({
         id: pageId,
         data: z.string().min(1).max(Math.ceil((MAX_MCP_IMAGE_BYTES * 4) / 3) + 8).describe("The picture's bytes, base64-encoded (no data: prefix)"),
         alt: z.string().max(300).optional().describe("A short description of the picture"),
-      },
+      }),
     },
     async ({ id, data, alt }) => {
       const base64 = data.replace(/^data:[^,]*,/, "").replace(/\s+/g, "");
@@ -296,10 +300,10 @@ function buildServer(origin: string, writer: Writer): McpServer {
     {
       title: "Start image upload",
       description: `Get a one-time link for adding a picture file to the end of a page, for a picture saved on disk or larger than add_image takes. Upload the file's bytes to the link with an HTTP POST (the reply has the exact curl command); nothing else is needed, and the reply to that POST says where the picture landed. PNG, JPEG, WebP or GIF, up to ${MAX_IMAGE_BYTES / 1_000_000} MB; not SVG. The link works once, for ${UPLOAD_LINK_MINUTES} minutes, and only for this page. Prefer this to add_image whenever the picture is a file: writing out base64 by hand corrupts it.`,
-      inputSchema: {
+      inputSchema: z.object({
         id: pageId,
         alt: z.string().max(300).optional().describe("A short description of the picture"),
-      },
+      }),
     },
     async ({ id, alt }) => {
       const page = await getPage(id);
@@ -326,7 +330,7 @@ function buildServer(origin: string, writer: Writer): McpServer {
     {
       title: "Move page",
       description: "Move a page (with its sub-pages) inside another page, or to the top level.",
-      inputSchema: { id: pageId, parentId: parentIdInput },
+      inputSchema: z.object({ id: pageId, parentId: parentIdInput }),
     },
     async ({ id, parentId }) => {
       const parent = parentId ?? null;
@@ -348,7 +352,7 @@ function buildServer(origin: string, writer: Writer): McpServer {
     {
       title: "Delete page",
       description: `Move a page and all of its sub-pages to the trash. The owner can restore it from the Trash in the notes app for ${TRASH_DAYS} days; after that it is deleted for good.`,
-      inputSchema: { id: pageId },
+      inputSchema: z.object({ id: pageId }),
       annotations: { destructiveHint: true },
     },
     async ({ id }) => {
@@ -376,14 +380,22 @@ async function handle(request: Request): Promise<Response> {
       allow: "POST, DELETE, OPTIONS",
     });
   }
-  const server = buildServer(issuerFor(request), writer);
-  const transport = new WebStandardStreamableHTTPServerTransport({
-    sessionIdGenerator: undefined,
-    enableJsonResponse: true,
-  });
-  transport.onerror = (error) => console.warn(`mcp ${request.method} rejected: ${error.message}`);
-  await server.connect(transport);
-  const response = await transport.handleRequest(request);
+  const origin = issuerFor(request);
+  const onerror = (error: Error) => console.warn(`mcp ${request.method} rejected: ${error.message}`);
+  let response: Response;
+  if (await isLegacyRequest(request)) {
+    const server = buildServer(origin, writer);
+    const transport = new WebStandardStreamableHTTPServerTransport({
+      sessionIdGenerator: undefined,
+      enableJsonResponse: true,
+    });
+    transport.onerror = onerror;
+    await server.connect(transport);
+    response = await transport.handleRequest(request);
+  } else {
+    const handler = createMcpHandler(() => buildServer(origin, writer), { legacy: "reject", onerror });
+    response = await handler.fetch(request);
+  }
   const headers = new Headers(response.headers);
   for (const [key, value] of Object.entries(CORS_HEADERS)) headers.set(key, value);
   return new Response(response.body, { status: response.status, headers });
