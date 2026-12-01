@@ -94,6 +94,8 @@ All notable changes to note-scion are listed here. The format follows
   appeared, so one load of the app made a server render for each row. A page now loads
   ahead only when the pointer rests on its row for a moment (120 ms), and passing over
   rows loads nothing.
+- Opening a page reads it from the database once. The tab title and the page itself each
+  read it, which became two reads once pages stopped being cached on the server.
 - The MCP tools now tell Claude that page bodies can hold Markdown tables and dates
   written as `@YYYY-MM-DD`, which the app shows as date chips. Both already worked, but
   Claude wasn't told about them.
