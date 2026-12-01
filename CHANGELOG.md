@@ -85,6 +85,10 @@ All notable changes to note-scion are listed here. The format follows
   needs refreshing and the reply is just the new version. Only a title or icon change, a
   move or the trash still refreshes the page tree. If you go back to a page and the browser
   still holds an older copy than the one you saved, the newest version is loaded.
+- Coming back to the app reloads pages only after you've been away for 15 seconds or more.
+  It used to reload on every return to the tab or window, even after a quick glance at
+  another app, so it re-rendered the whole app on the server. Leaving to ask Claude for an
+  edit still brings the edit in when you come back.
 - The MCP tools now tell Claude that page bodies can hold Markdown tables and dates
   written as `@YYYY-MM-DD`, which the app shows as date chips. Both already worked, but
   Claude wasn't told about them.

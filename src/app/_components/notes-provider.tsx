@@ -8,7 +8,7 @@ import { rememberOpened } from "./recent-pages";
 
 const EXPANDED_KEY = "notes:expanded";
 const UNDO_WINDOW = 6000;
-const REFRESH_GAP = 5000;
+const AWAY_BEFORE_REFRESH = 15_000;
 
 export interface PendingDelete {
   id: string;
@@ -132,17 +132,24 @@ export function NotesProvider({
   }, [activeId, ancestorsOf, expanded, setExpandedPersisted]);
 
   useEffect(() => {
-    let last = Date.now();
-    const refresh = () => {
-      if (document.visibilityState !== "visible" || Date.now() - last < REFRESH_GAP) return;
-      last = Date.now();
-      reload();
+    let awaySince: number | null = null;
+    const leave = () => {
+      awaySince ??= Date.now();
     };
-    window.addEventListener("focus", refresh);
-    document.addEventListener("visibilitychange", refresh);
+    const back = () => {
+      if (document.visibilityState !== "visible" || awaySince === null) return;
+      const away = Date.now() - awaySince;
+      awaySince = null;
+      if (away >= AWAY_BEFORE_REFRESH) reload();
+    };
+    const onVisibility = () => (document.visibilityState === "hidden" ? leave() : back());
+    window.addEventListener("blur", leave);
+    window.addEventListener("focus", back);
+    document.addEventListener("visibilitychange", onVisibility);
     return () => {
-      window.removeEventListener("focus", refresh);
-      document.removeEventListener("visibilitychange", refresh);
+      window.removeEventListener("blur", leave);
+      window.removeEventListener("focus", back);
+      document.removeEventListener("visibilitychange", onVisibility);
     };
   }, [reload]);
 
