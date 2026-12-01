@@ -5,7 +5,6 @@ const nextConfig = {
   outputFileTracingRoot: __dirname,
   experimental: {
     staleTimes: { dynamic: 30 },
-    dynamicOnHover: true,
   },
   webpack(config) {
     config.resolve.alias = {

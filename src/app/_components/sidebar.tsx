@@ -3,6 +3,7 @@
 import { createContext, useContext, useEffect, useRef, useState } from "react";
 import Link, { useLinkStatus } from "next/link";
 import { usePathname, useRouter } from "next/navigation";
+import { PrefetchKind } from "next/dist/client/components/router-reducer/router-reducer-types";
 import {
   ArrowDown,
   ArrowUp,
@@ -173,7 +174,7 @@ export default function NotesSidebar() {
     <DragProvider>
       <Sidebar inert={folded ? true : undefined}>
         <SidebarHeader className="h-12 flex-row items-center gap-1 py-0 pl-4 pr-2">
-          <Link href={href("/")} className="mr-auto flex items-center gap-2 text-sm font-semibold tracking-tight">
+          <Link href={href("/")} prefetch={false} className="mr-auto flex items-center gap-2 text-sm font-semibold tracking-tight">
             {demo ? "note-scion" : "Notes"}
             {demo && (
               <span className="rounded border border-sidebar-border px-1.5 text-xs font-medium leading-5 text-sidebar-foreground/70">
@@ -216,7 +217,7 @@ export default function NotesSidebar() {
           <SidebarMenu>
             <SidebarMenuItem>
               <SidebarMenuButton asChild isActive={pathname === href("/trash")} className={COARSE_ROW}>
-                <Link href={href("/trash")} aria-current={pathname === href("/trash") ? "page" : undefined}>
+                <Link href={href("/trash")} prefetch={false} aria-current={pathname === href("/trash") ? "page" : undefined}>
                   <Trash2 />
                   <span>Trash</span>
                 </Link>
@@ -228,7 +229,7 @@ export default function NotesSidebar() {
               <>
                 <SidebarMenuItem>
                   <SidebarMenuButton asChild isActive={pathname === "/apps"} className={COARSE_ROW}>
-                    <Link href="/apps" aria-current={pathname === "/apps" ? "page" : undefined}>
+                    <Link href="/apps" prefetch={false} aria-current={pathname === "/apps" ? "page" : undefined}>
                       <Plug />
                       <span>Connected apps</span>
                     </Link>
@@ -562,7 +563,24 @@ function TreeIcon({ icon }: { icon: string | null }) {
   );
 }
 
-const PREFETCH_ON_HOVER = { unstable_dynamicOnHover: true } as Record<string, unknown>;
+const HOVER_INTENT_MS = 120;
+
+function usePrefetchOnHover(target: string) {
+  const router = useRouter();
+  const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const cancel = () => {
+    if (timer.current) clearTimeout(timer.current);
+    timer.current = null;
+  };
+  useEffect(() => cancel, []);
+  return {
+    onMouseEnter: () => {
+      cancel();
+      timer.current = setTimeout(() => router.prefetch(target, { kind: PrefetchKind.FULL }), HOVER_INTENT_MS);
+    },
+    onMouseLeave: cancel,
+  };
+}
 
 const ACTIONS =
   "pointer-events-none absolute inset-y-0 right-1 flex items-center gap-0.5 rounded-r-md bg-sidebar-accent pl-1 opacity-0 transition-opacity focus-within:pointer-events-auto focus-within:opacity-100 group-hover/row:pointer-events-auto group-hover/row:opacity-100 [@media(hover:none)]:hidden";
@@ -698,6 +716,7 @@ function TreeItem({ node, depth, inList = false }: { node: NoteNode; depth: numb
   const dragging = dragId === node.id;
   const { tabId, onFocusRow, move } = useContext(TreeNavContext);
   const siblings = childrenOf(node.parentId);
+  const prefetchOnHover = usePrefetchOnHover(href(`/${node.id}`));
   const at = siblings.findIndex((other) => other.id === node.id);
   const moves: Record<MoveKey, boolean> = {
     ArrowUp: at > 0,
@@ -763,7 +782,8 @@ function TreeItem({ node, depth, inList = false }: { node: NoteNode; depth: numb
         )}
         <Link
           href={href(`/${node.id}`)}
-          {...PREFETCH_ON_HOVER}
+          prefetch={false}
+          {...prefetchOnHover}
           draggable={false}
           aria-current={active ? "page" : undefined}
           aria-expanded={hasKids ? open : undefined}
