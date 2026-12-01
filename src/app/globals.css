@@ -532,6 +532,16 @@ body {
   border-radius: 4px;
 }
 
+/* The node view's outer element keeps the text column's width while a full-width database breaks out of it
+   (and is as tall as the board), so the selection ring belongs on the database block itself. */
+.notes-editor .ProseMirror-selectednode.node-database {
+  outline: none;
+}
+.notes-editor .ProseMirror-selectednode.node-database > .notes-database {
+  outline: 2px solid hsl(var(--border));
+  border-radius: 4px;
+}
+
 .notes-editor .tableWrapper {
   overflow-x: auto;
   margin: 0.6em 0;
