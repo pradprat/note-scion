@@ -4,7 +4,7 @@ import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent, type 
 
 const SLOP_PX = 5;
 const EDGE_PX = 56;
-const STEP_PX = 18;
+const STEP_PX = 10;
 const OFF_BOARD_PX = 48;
 
 export interface LaneDrag {

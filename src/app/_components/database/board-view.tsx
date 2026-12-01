@@ -277,7 +277,7 @@ export function BoardView({ db, apply, openRow }: { db: DatabaseData; apply: App
                   onBlur={reorder.blur}
                   style={{ touchAction: "none" }}
                   className={cn(
-                    "-ml-1 flex h-7 w-5 shrink-0 cursor-grab select-none items-center justify-center rounded text-muted-foreground opacity-0 outline-none transition-opacity duration-120 hover:bg-accent hover:text-foreground focus-visible:opacity-100 focus-visible:ring-2 focus-visible:ring-ring group-hover/lane:opacity-100 [@media(hover:none)]:opacity-100 [@media(pointer:coarse)]:h-11 [@media(pointer:coarse)]:w-7",
+                    "-ml-1 flex h-7 w-5 shrink-0 cursor-grab select-none items-center justify-center rounded text-muted-foreground opacity-0 outline-none transition-opacity duration-120 hover:bg-accent hover:text-foreground focus-visible:opacity-100 focus-visible:ring-2 focus-visible:ring-ring group-hover/lane:opacity-100 [@media(hover:none)]:opacity-100 [@media(pointer:coarse)]:-ml-3 [@media(pointer:coarse)]:-mr-2 [@media(pointer:coarse)]:h-11 [@media(pointer:coarse)]:w-11",
                     reorder.grabbed === column.key && "bg-accent opacity-100 ring-2 ring-ring"
                   )}
                 >
