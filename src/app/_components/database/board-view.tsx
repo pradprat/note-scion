@@ -1,7 +1,7 @@
 "use client";
 
-import { useEffect, useRef, useState, type DragEvent } from "react";
-import { ArrowRightLeft, Plus } from "lucide-react";
+import { useEffect, useId, useRef, useState, type DragEvent } from "react";
+import { ArrowRightLeft, GripVertical, Plus } from "lucide-react";
 import { cn } from "@/lib/utils";
 import {
   addLane,
@@ -11,6 +11,7 @@ import {
   cellOf,
   freeOptionName,
   groupProperty,
+  moveOptionTo,
   moveRow,
   renameOption,
   setCell,
@@ -20,6 +21,7 @@ import {
 import { AddLane } from "./add-lane";
 import { CellSummary, StatusIcon } from "./cells";
 import { LaneTitle } from "./lane-title";
+import { useLaneReorder } from "./lane-reorder";
 import { useStableKeys } from "./stable-keys";
 import type { Apply } from "./table-view";
 
@@ -40,6 +42,15 @@ export function BoardView({ db, apply, openRow }: { db: DatabaseData; apply: App
   const focusTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
   const property = groupProperty(db);
   const keys = useStableKeys();
+  const [announced, setAnnounced] = useState("");
+  const helpId = useId();
+  const laneNames = (property?.options ?? []).map((o) => o.name);
+  const reorder = useLaneReorder(
+    root,
+    laneNames,
+    (name, to) => property && apply((now) => moveOptionTo(now, property.name, name, to)),
+    setAnnounced
+  );
 
   const [moreRight, setMoreRight] = useState(false);
   const measure = () => {
@@ -220,7 +231,7 @@ export function BoardView({ db, apply, openRow }: { db: DatabaseData; apply: App
   };
 
   return (
-    <div ref={root} data-more-right={moreRight || undefined} onScroll={measure} className="notes-board flex items-start gap-3 overflow-x-auto pb-2">
+    <div ref={root} data-more-right={moreRight || undefined} onScroll={measure} className="notes-board relative flex items-start gap-3 overflow-x-auto pb-2">
       {columns.map((column) => {
         const name = column.key ?? `No ${property.name}`;
         const over = drop?.column === column.key;
@@ -247,11 +258,32 @@ export function BoardView({ db, apply, openRow }: { db: DatabaseData; apply: App
               if (id) apply((now) => moveRow(now, id, property.name, column.key, landing.before));
             }}
             className={cn(
-              "w-64 shrink-0 rounded-lg bg-muted/50 p-2 transition-colors duration-120 [@media(max-width:480px)]:w-60",
-              over && "bg-muted"
+              "group/lane w-64 shrink-0 rounded-lg bg-muted/50 p-2 transition-colors duration-120 [@media(max-width:480px)]:w-60",
+              over && "bg-muted",
+              reorder.drag?.name === column.key && "opacity-40"
             )}
           >
             <header className="mb-2 flex items-center gap-1.5 px-1">
+              {column.key !== null && (
+                <button
+                  type="button"
+                  data-grip
+                  draggable={false}
+                  aria-label={`Move lane ${column.key}`}
+                  aria-describedby={helpId}
+                  title="Drag to move this lane. Keyboard: Enter, then arrow keys"
+                  onPointerDown={(event) => reorder.start(event, column.key!)}
+                  onKeyDown={(event) => reorder.key(event, column.key!)}
+                  onBlur={reorder.blur}
+                  style={{ touchAction: "none" }}
+                  className={cn(
+                    "-ml-1 flex h-7 w-5 shrink-0 cursor-grab select-none items-center justify-center rounded text-muted-foreground opacity-0 outline-none transition-opacity duration-120 hover:bg-accent hover:text-foreground focus-visible:opacity-100 focus-visible:ring-2 focus-visible:ring-ring group-hover/lane:opacity-100 [@media(hover:none)]:opacity-100 [@media(pointer:coarse)]:h-11 [@media(pointer:coarse)]:w-7",
+                    reorder.grabbed === column.key && "bg-accent opacity-100 ring-2 ring-ring"
+                  )}
+                >
+                  <GripVertical aria-hidden size={14} />
+                </button>
+              )}
               {column.key !== null && property.type === "status" && <StatusIcon group={column.group} />}
               {column.key === null ? (
                 <h4 className="min-w-0 flex-1 truncate text-sm font-medium">{name}</h4>
@@ -293,6 +325,24 @@ export function BoardView({ db, apply, openRow }: { db: DatabaseData; apply: App
         </section>
       )}
       <AddLane onAdd={() => setAdding(true)} />
+      {reorder.drag?.bar != null && (
+        <div aria-hidden className="pointer-events-none absolute inset-y-0 z-10 w-1 -translate-x-1/2 rounded bg-foreground/60" style={{ left: reorder.drag.bar }} />
+      )}
+      {reorder.drag && (
+        <div
+          ref={reorder.ghost}
+          aria-hidden
+          className="pointer-events-none fixed left-0 top-0 z-50 max-w-56 truncate rounded-md border bg-background px-2.5 py-1 text-sm font-medium shadow-md"
+        >
+          {reorder.drag.name}
+        </div>
+      )}
+      <span id={helpId} className="sr-only">
+        Drag to reorder, or press Enter, move with the arrow keys, then Enter again to drop.
+      </span>
+      <span role="status" aria-live="polite" className="sr-only">
+        {announced}
+      </span>
     </div>
   );
 }

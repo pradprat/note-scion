@@ -8,6 +8,11 @@ All notable changes to note-scion are listed here. The format follows
 
 ### Added
 
+- Reorder board lanes: drag a lane by the grip next to its title (mouse, touch or pen) and drop it before or
+  after another lane; the board scrolls sideways when you hold near its edge. With the keyboard, focus the grip,
+  press Enter, move with the arrow keys (Home and End jump to the ends), Enter drops and Esc puts it back.
+  It reorders the options of the group-by property, so the table's cells, the property menu and Claude's
+  `read_page` show the same order. The "No ..." lane stays first and cannot be moved.
 - Add a lane to a board: "Add lane" at the end of the board opens a new lane with its name ready to type.
   Enter or tapping away creates it as a new option of the group-by property (a status option starts in
   "todo"); Esc or an empty name leaves nothing behind. A name already in use gets a number.
