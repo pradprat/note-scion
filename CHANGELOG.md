@@ -100,6 +100,9 @@ All notable changes to note-scion are listed here. The format follows
   route already checks the session itself, so each picture ran the check twice. A
   picture requested without signing in now gets "Sign in first." (401) instead of a
   redirect to the sign-in page.
+- When the MCP endpoint rejects a request as malformed (a 400 from the MCP SDK), the
+  reason is written to the function log, as in `mcp POST rejected: Parse error`. The log
+  has no request body and no token.
 - The MCP tools now tell Claude that page bodies can hold Markdown tables and dates
   written as `@YYYY-MM-DD`, which the app shows as date chips. Both already worked, but
   Claude wasn't told about them.
