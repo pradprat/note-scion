@@ -96,6 +96,10 @@ All notable changes to note-scion are listed here. The format follows
   rows loads nothing.
 - Opening a page reads it from the database once. The tab title and the page itself each
   read it, which became two reads once pages stopped being cached on the server.
+- Pictures skip the sign-in check that runs in front of every app route. The picture
+  route already checks the session itself, so each picture ran the check twice. A
+  picture requested without signing in now gets "Sign in first." (401) instead of a
+  redirect to the sign-in page.
 - The MCP tools now tell Claude that page bodies can hold Markdown tables and dates
   written as `@YYYY-MM-DD`, which the app shows as date chips. Both already worked, but
   Claude wasn't told about them.
