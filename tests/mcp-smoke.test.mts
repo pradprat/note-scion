@@ -275,10 +275,11 @@ describe("tools", () => {
     const id = idIn((await call("create_page", { title: "T" })).text);
     db.revalidated.length = 0;
     await call("update_page", { id, markdown: "body only" });
-    expect(db.revalidated).toEqual([`notes-page-${id}`]);
+    expect(db.revalidated).toEqual([]);
+    expect((await call("read_page", { id })).text).toContain("body only");
     db.revalidated.length = 0;
     await call("update_page", { id, title: "T2" });
-    expect(db.revalidated).toEqual([`notes-page-${id}`, "notes-tree"]);
+    expect(db.revalidated).toEqual(["notes-tree"]);
   });
 
   test("Markdown for the existing block types reads back as it was written", async () => {

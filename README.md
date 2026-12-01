@@ -84,7 +84,8 @@ at the top lists the change.
 
 **Everyday**
 
-- Fast: pages are cached on the server and prefetched when you hover them.
+- Fast and cheap to host: the page tree is cached on the server, pages are prefetched
+  when you hover them, and saving a page doesn't re-render it on the server.
 - Light and dark themes that follow your system. Works on phones too.
 
 <table>
