@@ -381,6 +381,7 @@ async function handle(request: Request): Promise<Response> {
     sessionIdGenerator: undefined,
     enableJsonResponse: true,
   });
+  transport.onerror = (error) => console.warn(`mcp ${request.method} rejected: ${error.message}`);
   await server.connect(transport);
   const response = await transport.handleRequest(request);
   const headers = new Headers(response.headers);
