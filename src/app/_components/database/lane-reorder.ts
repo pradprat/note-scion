@@ -33,6 +33,11 @@ export function useLaneReorder(
   const run = useRef<{ stop: () => void } | null>(null);
   const keep = useRef<string | null>(null);
   const origin = useRef(0);
+  const keepTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
+  const clearLater = () => {
+    clearTimeout(keepTimer.current);
+    keepTimer.current = setTimeout(() => (keep.current = null), 400);
+  };
   const at = useRef({ x: 0, y: 0 });
   const latest = useRef({ names, move });
   latest.current = { names, move };
@@ -43,7 +48,13 @@ export function useLaneReorder(
     return from < 0 ? `` : `position ${from + 1} of ${latest.current.names.length}`;
   };
 
-  useEffect(() => () => run.current?.stop(), []);
+  useEffect(
+    () => () => {
+      run.current?.stop();
+      clearTimeout(keepTimer.current);
+    },
+    []
+  );
 
   useLayoutEffect(() => {
     if (ghost.current) ghost.current.style.transform = `translate(${at.current.x + 12}px, ${at.current.y + 12}px)`;
@@ -59,17 +70,31 @@ export function useLaneReorder(
   });
 
   const start = (event: PointerEvent<HTMLElement>, name: string) => {
-    if (event.button !== 0 || run.current) return;
+    if (event.button !== 0 || !event.isPrimary) return;
+    run.current?.stop();
     const { clientX: x0, clientY: y0, pointerId } = event;
     if (document.activeElement instanceof HTMLInputElement) document.activeElement.blur();
     let begun = false;
+    let who = name;
+    const before = latest.current.names.slice();
+    const index = before.indexOf(name);
     let x = x0;
     let y = y0;
     let frame = 0;
 
+    // Pressing the grip commits an open rename first, so the name captured here can be stale: find the lane
+    // again by its name, else by its place when the number of lanes has not changed.
+    const resolve = () => {
+      const now = latest.current.names;
+      if (now.includes(who)) return who;
+      const same = now.length === before.length && index >= 0 ? now[index] : undefined;
+      if (same !== undefined && !before.includes(same)) who = same;
+      return now.includes(who) ? who : null;
+    };
     const compute = (): LaneDrag => {
       const els = lanes();
-      const from = els.findIndex((el) => el.dataset.lane === name);
+      resolve();
+      const from = els.findIndex((el) => el.dataset.lane === who);
       let slot = 0;
       for (const el of els) {
         const box = el.getBoundingClientRect();
@@ -77,7 +102,7 @@ export function useLaneReorder(
       }
       const to = slot > from ? slot - 1 : slot;
       const edge = els[slot] ? els[slot].offsetLeft - 6 : els.length ? els[els.length - 1].offsetLeft + els[els.length - 1].offsetWidth + 6 : 0;
-      return { name, to: to === from ? null : to, bar: to === from ? null : edge };
+      return { name: who, to: from < 0 || to === from ? null : to, bar: from < 0 || to === from ? null : edge };
     };
     const refresh = () => {
       const next = compute();
@@ -113,7 +138,7 @@ export function useLaneReorder(
         place_ghost();
         refresh();
         frame = requestAnimationFrame(tick);
-        announce(`Moving lane ${name}`);
+        announce(`Moving lane ${who}`);
       }
       e.preventDefault();
       place_ghost();
@@ -122,22 +147,27 @@ export function useLaneReorder(
     const end = (drop: boolean) => {
       const fire = drop && begun && !outside();
       const next = begun ? compute() : null;
+      const found = resolve() !== null;
       stop();
-      if (fire && next?.to != null) {
-        keep.current = name;
-        latest.current.move(name, next.to);
-        announce(`Lane ${name} moved to position ${next.to + 1} of ${latest.current.names.length}`);
-      } else if (begun) announce(`Lane ${name} not moved`);
+      if (fire && next?.to != null && found) {
+        keep.current = who;
+        clearLater();
+        latest.current.move(who, next.to);
+        announce(`Lane ${who} moved to position ${next.to + 1} of ${latest.current.names.length}`);
+      } else if (begun) announce(fire && !found ? `Lane ${name} could not be moved` : `Lane ${who} not moved`);
     };
     const onUp = (e: globalThis.PointerEvent) => e.pointerId === pointerId && end(true);
     const onCancel = (e: globalThis.PointerEvent) => e.pointerId === pointerId && end(false);
     const onKey = (e: globalThis.KeyboardEvent) => {
       if (e.key === "Escape") {
         e.preventDefault();
+        e.stopPropagation();
         end(false);
       }
     };
     const onMenu = (e: Event) => e.preventDefault();
+    const onLost = () => end(false);
+    const onHidden = () => document.hidden && end(false);
     const stop = () => {
       cancelAnimationFrame(frame);
       window.removeEventListener("pointermove", onMove);
@@ -145,6 +175,8 @@ export function useLaneReorder(
       window.removeEventListener("pointercancel", onCancel);
       window.removeEventListener("keydown", onKey, true);
       window.removeEventListener("contextmenu", onMenu);
+      window.removeEventListener("blur", onLost);
+      document.removeEventListener("visibilitychange", onHidden);
       document.documentElement.style.removeProperty("user-select");
       run.current = null;
       setDrag(null);
@@ -154,12 +186,15 @@ export function useLaneReorder(
     window.addEventListener("pointercancel", onCancel);
     window.addEventListener("keydown", onKey, true);
     window.addEventListener("contextmenu", onMenu);
+    window.addEventListener("blur", onLost);
+    document.addEventListener("visibilitychange", onHidden);
     document.documentElement.style.setProperty("user-select", "none");
     run.current = { stop };
   };
 
   const key = (event: KeyboardEvent<HTMLElement>, name: string) => {
-    const index = latest.current.names.indexOf(name);
+    const before = latest.current.names.slice();
+    const index = before.indexOf(name);
     const last = latest.current.names.length - 1;
     if (grabbed !== name) {
       if (event.key === "Enter" || event.key === " ") {
@@ -181,10 +216,12 @@ export function useLaneReorder(
         return;
       }
       keep.current = name;
+      clearLater();
       latest.current.move(name, target);
       announce(`Lane ${name} moved to position ${target + 1} of ${last + 1}`);
     } else if (event.key === "Enter" || event.key === " ") {
       event.preventDefault();
+      if (event.repeat) return;
       setGrabbed(null);
       announce(`Lane ${name} dropped, ${place(name)}`);
     } else if (event.key === "Escape") {
@@ -193,6 +230,7 @@ export function useLaneReorder(
       setGrabbed(null);
       if (index !== origin.current) {
         keep.current = name;
+        clearLater();
         latest.current.move(name, origin.current);
       }
       announce(`Lane ${name} put back, position ${origin.current + 1} of ${last + 1}`);
