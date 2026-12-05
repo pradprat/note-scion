@@ -50,7 +50,9 @@ at the top lists the change.
 - **Pictures**: paste or drop an image into a page. It is shrunk if large and kept in
   your database, and shown only to you when signed in.
 - **Databases**: a block of rows with typed properties, as a table or a board, inside any
-  page. Claude reads and writes it as JSON in a fenced block.
+  page. On the board, drag cards and lanes with a mouse, pen or finger (or move them from
+  the keyboard), add cards by name, and rename, reorder or delete lanes in place. Claude
+  reads and writes it as JSON in a fenced block.
 - **Dates that stay true**: type `@` for Today, Tomorrow, "next friday" or any date. They
   read as relative dates and stay correct as the days pass.
 - **Autosave with conflict detection**: edits save as you type. If Claude or another tab

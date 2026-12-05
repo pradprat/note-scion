@@ -19,7 +19,9 @@ All notable changes to note-scion are listed here. The format follows
   (To do, In progress or Done, which picks its icon), moves it left or right, and deletes it. Its cards go to
   the "No ..." lane, and the toast's Undo brings the lane back in its place with its cards.
 - An empty board lane says "No cards" and is a taller target to drop a card on.
-
+- Add cards by name: the + on a lane opens a field at the bottom of the lane. Type a name and press Enter to
+  add the card, and the field stays open for the next one; Enter on an empty field or Esc closes it, and
+  tapping away adds what you typed. Open a card to fill in the rest.
 - Reorder board lanes: drag a lane by the grip next to its title (mouse, touch or pen) and drop it before or
   after another lane; the board scrolls sideways when you hold near its edge. With the keyboard, focus the grip,
   press Enter, move with the arrow keys (Home and End jump to the ends), Enter drops and Esc puts it back.
@@ -98,6 +100,8 @@ All notable changes to note-scion are listed here. The format follows
 
 ### Changed
 
+- The + on a board lane no longer opens the full card dialog with an untitled card; it opens the inline
+  name field instead.
 - The checkbox cells in a database, the Full width toggle and the property menu's Delete and Keep buttons now use
   the shadcn Checkbox, Toggle and Button parts. Behaviour is the same. The one visible change: a checkbox cell is now
   drawn like the to-do boxes in the text (outlined, filled with a tick when checked) instead of the browser's own box. A second small change: the property menu's Delete and Keep buttons now

@@ -24,6 +24,7 @@ import {
   type DbRow,
 } from "@/lib/database-model";
 import { AddLane } from "./add-lane";
+import { CardComposer } from "./card-composer";
 import { Announcer } from "./announcer";
 import { useCardDrag } from "./card-drag";
 import { CellSummary, StatusIcon } from "./cells";
@@ -44,6 +45,7 @@ export function BoardView({ db, apply, openRow }: { db: DatabaseData; apply: App
   const property = groupProperty(db);
   const keys = useStableKeys();
   const [announced, setAnnounced] = useState("");
+  const [composing, setComposing] = useState<{ column: string | null } | null>(null);
   const [renameLane, setRenameLane] = useState<{ name: string; n: number } | null>(null);
   const helpId = useId();
   const cardHelpId = useId();
@@ -141,14 +143,23 @@ export function BoardView({ db, apply, openRow }: { db: DatabaseData; apply: App
   const columns = boardColumns(db, property).filter((column) => column.key !== null || column.rows.length > 0);
   const shown = db.properties.filter((p) => p !== title && p.name !== property.name).slice(0, 3);
 
-  const addCard = (key: string | null) => {
-    let id = "";
+  const addCard = (key: string | null, name: string) => {
     apply((current) => {
       const next = addRow(current);
-      id = next.id;
-      return key === null ? next.db : setCell(next.db, next.id, property.name, key);
+      const titled = setCell(next.db, next.id, title.name, name);
+      return key === null ? titled : setCell(titled, next.id, property.name, key);
     });
-    openRow(id);
+    setAnnounced(`Added ${name} to ${key ?? `No ${property.name}`}`);
+  };
+
+  const stopComposing = (key: string | null, how: "enter" | "escape" | "blur") => {
+    setComposing(null);
+    if (how === "blur") return;
+    requestAnimationFrame(() =>
+      root.current
+        ?.querySelector<HTMLElement>(`[data-column="${CSS.escape(key ?? "")}"] [data-add-card]`)
+        ?.focus({ preventScroll: true })
+    );
   };
 
   const deleteLane = (name: string) => {
@@ -349,7 +360,8 @@ export function BoardView({ db, apply, openRow }: { db: DatabaseData; apply: App
                 type="button"
                 aria-label={`Add a card to ${name}`}
                 title="Add a card"
-                onClick={() => addCard(column.key)}
+                data-add-card
+                onClick={() => setComposing({ column: column.key })}
                 className="flex h-7 w-7 items-center justify-center rounded text-muted-foreground transition-colors duration-120 hover:bg-accent hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring [@media(pointer:coarse)]:h-10 [@media(pointer:coarse)]:w-10"
               >
                 <Plus aria-hidden size={14} />
@@ -358,7 +370,14 @@ export function BoardView({ db, apply, openRow }: { db: DatabaseData; apply: App
             <div className="flex min-h-8 flex-col gap-2">
               {column.rows.map(card)}
               {over && drag.before === null && slot}
-              {column.rows.length === 0 && !over && (
+              {composing && composing.column === column.key && (
+                <CardComposer
+                  lane={name}
+                  onAdd={(text) => addCard(column.key, text)}
+                  onClose={(how) => stopComposing(column.key, how)}
+                />
+              )}
+              {column.rows.length === 0 && !over && composing?.column !== column.key && (
                 <p className="flex h-16 select-none items-center justify-center text-xs text-muted-foreground">No cards</p>
               )}
             </div>

@@ -522,7 +522,8 @@ The page is the product, and its details are the system's distinctive work.
   Move left and Move right, and Delete lane in Signal Red, the sections split by
   hairlines. Deleting says how many cards moved and offers Undo in a toast. An empty lane
   holds a 64px space with "No cards" in 12px muted text, which the drop slot replaces
-  while a card is over it.
+  while a card is over it. The lane's + opens a name field at the bottom of the lane,
+  shaped like a card with a 2px focus ring and "Type a name…" in muted text.
 - **Picture:** its own block in a 6px-radius frame, never wider than the column. While it
   loads, the frame is Frost Paper with a slow 1.4s pulse (none with reduced motion). A
   picture that can't be loaded becomes a dashed hairline box with "This image couldn't be
