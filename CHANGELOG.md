@@ -18,6 +18,7 @@ All notable changes to note-scion are listed here. The format follows
 - A menu on each board lane: the ⋯ next to the card count renames the lane, sets where a status lane sits
   (To do, In progress or Done, which picks its icon), moves it left or right, and deletes it. Its cards go to
   the "No ..." lane, and the toast's Undo brings the lane back in its place with its cards.
+- An empty board lane says "No cards" and is a taller target to drop a card on.
 
 - Reorder board lanes: drag a lane by the grip next to its title (mouse, touch or pen) and drop it before or
   after another lane; the board scrolls sideways when you hold near its edge. With the keyboard, focus the grip,

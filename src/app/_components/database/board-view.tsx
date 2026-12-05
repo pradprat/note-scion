@@ -358,6 +358,9 @@ export function BoardView({ db, apply, openRow }: { db: DatabaseData; apply: App
             <div className="flex min-h-8 flex-col gap-2">
               {column.rows.map(card)}
               {over && drag.before === null && slot}
+              {column.rows.length === 0 && !over && (
+                <p className="flex h-16 select-none items-center justify-center text-xs text-muted-foreground">No cards</p>
+              )}
             </div>
           </section>
         );
