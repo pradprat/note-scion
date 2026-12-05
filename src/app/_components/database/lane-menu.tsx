@@ -46,7 +46,7 @@ export function LaneMenu({
           aria-label={`Lane ${name} options`}
           title="Lane options"
           className={cn(
-            "flex h-7 w-7 shrink-0 items-center justify-center rounded text-muted-foreground opacity-0 outline-none transition-opacity duration-120 hover:bg-accent hover:text-foreground focus-visible:opacity-100 focus-visible:ring-2 focus-visible:ring-ring group-hover/lane:opacity-100 data-[state=open]:bg-accent data-[state=open]:opacity-100 [@media(hover:none)]:opacity-100 [@media(pointer:coarse)]:h-10 [@media(pointer:coarse)]:w-10"
+            "flex h-7 w-7 shrink-0 items-center justify-center rounded text-muted-foreground opacity-0 outline-none transition-opacity duration-120 hover:bg-accent hover:text-foreground focus-visible:opacity-100 focus-visible:ring-2 focus-visible:ring-ring group-hover/lane:opacity-100 data-[state=open]:bg-accent data-[state=open]:opacity-100 [@media(hover:none)]:opacity-100 [@media(pointer:coarse)]:h-10 [@media(pointer:coarse)]:w-8"
           )}
         >
           <MoreHorizontal aria-hidden size={14} />

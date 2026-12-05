@@ -520,7 +520,8 @@ The page is the product, and its details are the system's distinctive work.
   same chord that moves a page in the sidebar. Each lane has a ⋯ menu that shows on hover
   like the grip: Rename, then "Shows as" with the three status icons (status lanes only),
   Move left and Move right, and Delete lane in Signal Red, the sections split by
-  hairlines. Deleting says how many cards moved and offers Undo in a toast. An empty lane
+  hairlines. On touch screens the ⋯ and + are 32px wide and 40px tall so a phone-width
+  lane keeps room for its name. Deleting says how many cards moved and offers Undo in a toast. An empty lane
   holds a 64px space with "No cards" in 12px muted text, which the drop slot replaces
   while a card is over it. The lane's + opens a name field at the bottom of the lane,
   shaped like a card with a 2px focus ring and "Type a name…" in muted text.

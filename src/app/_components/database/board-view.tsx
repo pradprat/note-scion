@@ -308,7 +308,7 @@ export function BoardView({ db, apply, openRow }: { db: DatabaseData; apply: App
               reorder.drag?.name === column.key && "opacity-40"
             )}
           >
-            <header className="mb-2 flex items-center gap-1.5 px-1">
+            <header className="mb-2 flex items-center gap-1.5 px-1 [@media(pointer:coarse)]:gap-1">
               {column.key !== null && (
                 <button
                   type="button"
@@ -362,7 +362,7 @@ export function BoardView({ db, apply, openRow }: { db: DatabaseData; apply: App
                 title="Add a card"
                 data-add-card
                 onClick={() => setComposing({ column: column.key })}
-                className="flex h-7 w-7 items-center justify-center rounded text-muted-foreground transition-colors duration-120 hover:bg-accent hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring [@media(pointer:coarse)]:h-10 [@media(pointer:coarse)]:w-10"
+                className="flex h-7 w-7 shrink-0 items-center justify-center rounded text-muted-foreground transition-colors duration-120 hover:bg-accent hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring [@media(pointer:coarse)]:h-10 [@media(pointer:coarse)]:w-8"
               >
                 <Plus aria-hidden size={14} />
               </button>
