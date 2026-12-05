@@ -512,7 +512,11 @@ The page is the product, and its details are the system's distinctive work.
   quiet Frost Paper chips: a status leads with an outline, half-dot or check instead of a
   color. The board's columns are Frost Paper at half strength with white cards. Row
   actions appear on hover and are always shown on touch screens, where a card's "Move to"
-  is a native menu because drag doesn't work there.
+  is a native menu. A card is dragged with pointer events, so touch works too: a finger
+  holds for 250ms first, so a swipe still scrolls. While it's up, the card floats under
+  the pointer with a medium shadow and a dashed slot of its own height, at 25% ink on a
+  3% tint, marks where it will land. Nothing moves under the pointer, so the slot never
+  flickers.
 - **Picture:** its own block in a 6px-radius frame, never wider than the column. While it
   loads, the frame is Frost Paper with a slow 1.4s pulse (none with reduced motion). A
   picture that can't be loaded becomes a dashed hairline box with "This image couldn't be

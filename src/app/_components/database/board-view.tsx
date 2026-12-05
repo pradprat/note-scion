@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useId, useRef, useState, type DragEvent } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import { ArrowRightLeft, GripVertical, Plus } from "lucide-react";
 import { cn } from "@/lib/utils";
 import {
@@ -19,23 +19,16 @@ import {
   type DbRow,
 } from "@/lib/database-model";
 import { AddLane } from "./add-lane";
+import { useCardDrag } from "./card-drag";
 import { CellSummary, StatusIcon } from "./cells";
 import { LaneTitle } from "./lane-title";
 import { useLaneReorder } from "./lane-reorder";
 import { useStableKeys } from "./stable-keys";
 import type { Apply } from "./table-view";
 
-interface Drop {
-  column: string | null;
-  before: string | null;
-}
-
 export function BoardView({ db, apply, openRow }: { db: DatabaseData; apply: Apply; openRow: (id: string) => void }) {
   const root = useRef<HTMLDivElement>(null);
   const refocus = useRef<string | null>(null);
-  const dragging = useRef<string | null>(null);
-  const [lifted, setLifted] = useState<string | null>(null);
-  const [drop, setDrop] = useState<Drop | null>(null);
   const [adding, setAdding] = useState(false);
   const draft = useRef<HTMLElement>(null);
   const focusLane = useRef<string | null>(null);
@@ -51,6 +44,13 @@ export function BoardView({ db, apply, openRow }: { db: DatabaseData; apply: App
     (name, to) => property && apply((now) => moveOptionTo(now, property.name, name, to)),
     setAnnounced
   );
+  const cards = useCardDrag(
+    root,
+    (id, column, before) => property && apply((now) => moveRow(now, id, property.name, column, before)),
+    (column) => column ?? `No ${property?.name ?? "value"}`,
+    setAnnounced
+  );
+  const drag = cards.drag;
 
   const [moreRight, setMoreRight] = useState(false);
   const measure = () => {
@@ -131,15 +131,6 @@ export function BoardView({ db, apply, openRow }: { db: DatabaseData; apply: App
     openRow(id);
   };
 
-  const target = (event: DragEvent<HTMLElement>, column: string | null): Drop => {
-    const cards = Array.from(event.currentTarget.querySelectorAll<HTMLElement>("[data-card]"));
-    const next = cards.find((card) => {
-      const box = card.getBoundingClientRect();
-      return event.clientY < box.top + box.height / 2 && card.dataset.card !== dragging.current;
-    });
-    return { column, before: next?.dataset.card ?? null };
-  };
-
   const renameLane = (from: string, to: string) =>
     apply((now) => {
       const next = renameOption(now, property.name, from, to);
@@ -159,50 +150,48 @@ export function BoardView({ db, apply, openRow }: { db: DatabaseData; apply: App
     apply((now) => addLane(now, property.name, to).db);
   };
 
-  const clear = () => {
-    dragging.current = null;
-    setLifted(null);
-    setDrop(null);
-  };
+  const nameOf = (row: DbRow) => String(cellOf(row, title.name) ?? "") || "Untitled";
 
-  const card = (row: DbRow) => {
-    const name = String(cellOf(row, title.name) ?? "") || "Untitled";
-    const current = (cellOf(row, property.name) as string | undefined) ?? "";
+  const body = (row: DbRow) => {
+    const name = nameOf(row);
     const chips = shown.filter((p) => cellOf(row, p.name) !== undefined);
     return (
-      <div key={row.id}>
-        {drop?.before === row.id && <div className="mb-2 h-0.5 rounded bg-foreground/40" />}
+      <>
+        <span className={cn("block text-sm leading-snug", name === "Untitled" && "text-muted-foreground")}>{name}</span>
+        {chips.length > 0 && (
+          <span className="mt-1.5 flex flex-wrap items-center gap-x-2 gap-y-1">
+            {chips.map((p) => (
+              <CellSummary key={p.name} property={p} value={cellOf(row, p.name)} />
+            ))}
+          </span>
+        )}
+      </>
+    );
+  };
+
+  const slot = <div aria-hidden className="rounded-md border border-dashed border-foreground/25 bg-foreground/[0.03]" style={{ height: drag?.height }} />;
+
+  const card = (row: DbRow) => {
+    const name = nameOf(row);
+    const current = (cellOf(row, property.name) as string | undefined) ?? "";
+    const lifted = drag?.id === row.id;
+    return (
+      <div key={row.id} className="contents">
+        {drag?.before === row.id && slot}
         <div
           data-card={row.id}
-          draggable
-          onDragStart={(event) => {
-            dragging.current = row.id;
-            event.dataTransfer.effectAllowed = "move";
-            event.dataTransfer.setData("text/plain", name);
-            setTimeout(() => dragging.current === row.id && setLifted(row.id));
-          }}
-          onDragEnd={clear}
-          className={cn(
-            "group/card relative rounded-md border bg-background transition-opacity duration-120",
-            lifted === row.id && "opacity-40"
-          )}
+          hidden={lifted}
+          className="group/card relative rounded-md border bg-background [-webkit-touch-callout:none]"
         >
           <button
             type="button"
+            data-open
             onClick={() => openRow(row.id)}
+            onPointerDown={(event) => cards.start(event, row.id, name)}
             aria-label={`Open ${name}`}
-            className="block w-full cursor-pointer rounded-md px-2.5 py-2 pr-9 text-left outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            className="block w-full cursor-pointer select-none rounded-md px-2.5 py-2 pr-9 text-left outline-none focus-visible:ring-2 focus-visible:ring-ring"
           >
-            <span className={cn("block text-sm leading-snug", name === "Untitled" && "text-muted-foreground")}>
-              {name}
-            </span>
-            {chips.length > 0 && (
-              <span className="mt-1.5 flex flex-wrap items-center gap-x-2 gap-y-1">
-                {chips.map((p) => (
-                  <CellSummary key={p.name} property={p} value={cellOf(row, p.name)} />
-                ))}
-              </span>
-            )}
+            {body(row)}
           </button>
           <label
             title="Move to"
@@ -236,29 +225,13 @@ export function BoardView({ db, apply, openRow }: { db: DatabaseData; apply: App
     <div ref={root} data-more-right={moreRight || undefined} onScroll={measure} className="notes-board relative flex items-start gap-3 overflow-x-auto pb-2">
       {columns.map((column) => {
         const name = column.key ?? `No ${property.name}`;
-        const over = drop?.column === column.key;
+        const over = drag?.column === column.key;
         return (
           <section
             key={column.key === null ? "\0none" : keys.keyOf(column.key)}
             data-lane={column.key ?? undefined}
+            data-column={column.key ?? ""}
             aria-label={`${name}, ${column.rows.length} ${column.rows.length === 1 ? "card" : "cards"}`}
-            onDragOver={(event) => {
-              if (!dragging.current) return;
-              event.preventDefault();
-              event.dataTransfer.dropEffect = "move";
-              const next = target(event, column.key);
-              if (!drop || drop.column !== next.column || drop.before !== next.before) setDrop(next);
-            }}
-            onDragLeave={(event) => {
-              if (!event.currentTarget.contains(event.relatedTarget as Node | null)) setDrop(null);
-            }}
-            onDrop={(event) => {
-              event.preventDefault();
-              const id = dragging.current;
-              const landing = target(event, column.key);
-              clear();
-              if (id) apply((now) => moveRow(now, id, property.name, column.key, landing.before));
-            }}
             className={cn(
               "group/lane w-64 shrink-0 rounded-lg bg-muted/50 p-2 transition-colors duration-120 [@media(max-width:480px)]:w-60",
               over && "bg-muted",
@@ -303,9 +276,9 @@ export function BoardView({ db, apply, openRow }: { db: DatabaseData; apply: App
                 <Plus aria-hidden size={14} />
               </button>
             </header>
-            <div className="min-h-8 space-y-2">
+            <div className="flex min-h-8 flex-col gap-2">
               {column.rows.map(card)}
-              {over && drop.before === null && <div className="h-0.5 rounded bg-foreground/40" />}
+              {over && drag.before === null && slot}
             </div>
           </section>
         );
@@ -337,6 +310,19 @@ export function BoardView({ db, apply, openRow }: { db: DatabaseData; apply: App
           className="pointer-events-none fixed left-0 top-0 z-50 max-w-56 truncate rounded-md border bg-background px-2.5 py-1 text-sm font-medium shadow-md"
         >
           {reorder.drag.name}
+        </div>
+      )}
+      {drag && (
+        <div
+          ref={cards.ghost}
+          aria-hidden
+          className="pointer-events-none fixed left-0 top-0 z-50 rounded-md border bg-background px-2.5 py-2 pr-9 shadow-md"
+          style={{ width: drag.width }}
+        >
+          {(() => {
+            const row = db.rows.find((r) => r.id === drag.id);
+            return row ? body(row) : drag.title;
+          })()}
         </div>
       )}
       <span id={helpId} className="sr-only">

@@ -8,6 +8,11 @@ All notable changes to note-scion are listed here. The format follows
 
 ### Added
 
+- Drag board cards on a phone or tablet: hold a card for a moment, then drag it to another lane or to another
+  place in its own lane (a quick swipe still scrolls). With a mouse or pen a card picks up as soon as it moves.
+  A dashed slot the size of the card shows where it will land, the board scrolls sideways and the page scrolls
+  up or down when you hold near an edge, and Esc or dropping far off the board puts the card back.
+
 - Reorder board lanes: drag a lane by the grip next to its title (mouse, touch or pen) and drop it before or
   after another lane; the board scrolls sideways when you hold near its edge. With the keyboard, focus the grip,
   press Enter, move with the arrow keys (Home and End jump to the ends), Enter drops and Esc puts it back.
