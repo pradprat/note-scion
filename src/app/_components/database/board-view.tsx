@@ -57,14 +57,16 @@ export function BoardView({ db, apply, openRow }: { db: DatabaseData; apply: App
     const el = root.current;
     if (el) setMoreRight(el.scrollLeft + el.clientWidth < el.scrollWidth - 4);
   };
+  // Lanes and cards change the scroll width without resizing the board, so measure after every render,
+  // but keep one observer for the board's own size.
+  useEffect(measure);
   useEffect(() => {
-    measure();
     const el = root.current;
     if (!el || typeof ResizeObserver === "undefined") return;
     const observer = new ResizeObserver(measure);
     observer.observe(el);
     return () => observer.disconnect();
-  });
+  }, []);
 
   // Scroll only the board sideways, never the page: scrollIntoView also moves the page when a phone keyboard opens.
   const reveal = (lane: HTMLElement | null) => {
