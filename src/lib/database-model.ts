@@ -439,6 +439,31 @@ export function deleteOption(db: DatabaseData, propertyName: string, name: strin
   };
 }
 
+/**
+ * Undoes deleteOption: puts `option` back at `index` (clamped) unless an option of that name exists again,
+ * and gives it back to the rows in `rowIds` that still exist and have no value for the property.
+ */
+export function restoreOption(db: DatabaseData, propertyName: string, option: DbOption, index: number, rowIds: string[]): DatabaseData {
+  const property = db.properties.find((p) => p.name === propertyName);
+  if (!property || !isOptionType(property.type)) return db;
+  const options = property.options ?? [];
+  const back: DbOption = property.type === "status" ? { name: option.name, group: option.group ?? "todo" } : { name: option.name };
+  const next = options.some((o) => o.name === option.name)
+    ? db
+    : withProperty(db, propertyName, (p) => {
+        const list = [...options];
+        list.splice(Math.max(0, Math.min(list.length, index)), 0, back);
+        return { ...p, options: list };
+      });
+  const ids = new Set(rowIds);
+  return {
+    ...next,
+    rows: next.rows.map((row) =>
+      ids.has(row.id) && cellOf(row, propertyName) === undefined ? { ...row, cells: { ...row.cells, [propertyName]: option.name } } : row
+    ),
+  };
+}
+
 export function moveOption(db: DatabaseData, propertyName: string, name: string, by: -1 | 1): DatabaseData {
   return withProperty(db, propertyName, (p) => {
     const options = [...(p.options ?? [])];

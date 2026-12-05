@@ -48,9 +48,9 @@ export const PROPERTY_ICONS: Record<PropertyType, LucideIcon> = {
   number: Hash,
 };
 
-const GROUP_LABELS: Record<StatusGroup, string> = { todo: "To do", doing: "In progress", done: "Done" };
+export const GROUP_LABELS: Record<StatusGroup, string> = { todo: "To do", doing: "In progress", done: "Done" };
 
-const ITEM =
+export const ITEM =
   "flex h-8 w-full items-center gap-2 rounded-sm px-2 text-left text-sm hover:bg-accent hover:text-accent-foreground focus-visible:bg-accent focus-visible:outline-none [@media(pointer:coarse)]:h-10";
 
 function NameField({

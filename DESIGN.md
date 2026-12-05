@@ -517,7 +517,10 @@ The page is the product, and its details are the system's distinctive work.
   the pointer with a medium shadow and a dashed slot of its own height, at 25% ink on a
   3% tint, marks where it will land. Nothing moves under the pointer, so the slot never
   flickers. From the keyboard, Alt+Shift with the arrow keys moves a focused card, the
-  same chord that moves a page in the sidebar.
+  same chord that moves a page in the sidebar. Each lane has a ⋯ menu that shows on hover
+  like the grip: Rename, then "Shows as" with the three status icons (status lanes only),
+  Move left and Move right, and Delete lane in Signal Red, the sections split by
+  hairlines. Deleting says how many cards moved and offers Undo in a toast.
 - **Picture:** its own block in a 6px-radius frame, never wider than the column. While it
   loads, the frame is Frost Paper with a slow 1.4s pulse (none with reduced motion). A
   picture that can't be loaded becomes a dashed hairline box with "This image couldn't be

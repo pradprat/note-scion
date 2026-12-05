@@ -11,7 +11,10 @@ import {
   cellOf,
   freeOptionName,
   groupProperty,
+  deleteOption,
   moveOptionTo,
+  restoreOption,
+  setOptionGroup,
   moveRow,
   renameOption,
   setCell,
@@ -24,7 +27,9 @@ import { AddLane } from "./add-lane";
 import { Announcer } from "./announcer";
 import { useCardDrag } from "./card-drag";
 import { CellSummary, StatusIcon } from "./cells";
+import { LaneMenu } from "./lane-menu";
 import { LaneTitle } from "./lane-title";
+import { toast } from "@/lib/toast";
 import { useLaneReorder } from "./lane-reorder";
 import { useStableKeys } from "./stable-keys";
 import type { Apply } from "./table-view";
@@ -39,6 +44,7 @@ export function BoardView({ db, apply, openRow }: { db: DatabaseData; apply: App
   const property = groupProperty(db);
   const keys = useStableKeys();
   const [announced, setAnnounced] = useState("");
+  const [renameLane, setRenameLane] = useState<{ name: string; n: number } | null>(null);
   const helpId = useId();
   const cardHelpId = useId();
   const refocusCard = useRef<string | null>(null);
@@ -145,7 +151,22 @@ export function BoardView({ db, apply, openRow }: { db: DatabaseData; apply: App
     openRow(id);
   };
 
-  const renameLane = (from: string, to: string) =>
+  const deleteLane = (name: string) => {
+    const options = property.options ?? [];
+    const index = options.findIndex((o) => o.name === name);
+    if (index < 0) return;
+    const option = options[index];
+    const ids = db.rows.filter((r) => cellOf(r, property.name) === name).map((r) => r.id);
+    const groupBy = property.name;
+    apply((now) => deleteOption(now, groupBy, name));
+    const cardsText = ids.length === 0 ? "" : ids.length === 1 ? ", its card moved to No " + groupBy : `, its ${ids.length} cards moved to No ${groupBy}`;
+    setAnnounced(`Lane ${name} deleted${cardsText}`);
+    toast(`Deleted lane ${name}${cardsText}`, {
+      action: { label: "Undo", onClick: () => apply((now) => restoreOption(now, groupBy, option, index, ids)) },
+    });
+  };
+
+  const commitRename = (from: string, to: string) =>
     apply((now) => {
       const next = renameOption(now, property.name, from, to);
       const index = now.properties.find((p) => p.name === property.name)?.options?.findIndex((o) => o.name === from) ?? -1;
@@ -301,9 +322,29 @@ export function BoardView({ db, apply, openRow }: { db: DatabaseData; apply: App
               {column.key === null ? (
                 <h4 className="min-w-0 flex-1 truncate text-sm font-medium">{name}</h4>
               ) : (
-                <LaneTitle name={column.key} onRename={(to) => renameLane(column.key!, to)} />
+                <LaneTitle
+                  name={column.key}
+                  onRename={(to) => commitRename(column.key!, to)}
+                  editSignal={renameLane?.name === column.key ? renameLane.n : 0}
+                />
               )}
               <span className="text-xs tabular-nums text-muted-foreground">{column.rows.length}</span>
+              {column.key !== null && (
+                <LaneMenu
+                  name={column.key}
+                  group={property.type === "status" ? column.group ?? "todo" : undefined}
+                  index={laneNames.indexOf(column.key)}
+                  count={laneNames.length}
+                  onRename={() => setRenameLane((prev) => ({ name: column.key!, n: (prev?.n ?? 0) + 1 }))}
+                  onGroup={(group) => apply((now) => setOptionGroup(now, property.name, column.key!, group))}
+                  onMove={(by) => {
+                    const to = laneNames.indexOf(column.key!) + by;
+                    apply((now) => moveOptionTo(now, property.name, column.key!, to));
+                    setAnnounced(`Lane ${column.key} moved to position ${to + 1} of ${laneNames.length}`);
+                  }}
+                  onDelete={() => deleteLane(column.key!)}
+                />
+              )}
               <button
                 type="button"
                 aria-label={`Add a card to ${name}`}

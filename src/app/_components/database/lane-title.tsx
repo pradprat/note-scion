@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef, useState, type PointerEvent } from "react";
+import { useEffect, useRef, useState, type PointerEvent } from "react";
 import { cn } from "@/lib/utils";
 
 const TAP_GAP_MS = 350;
@@ -30,8 +30,11 @@ export function LaneTitle({
   name,
   onRename,
   onCancel,
+  editSignal = 0,
 }: {
   name: string;
+  /** Bumping this number opens the name for editing, as the lane menu's Rename does. */
+  editSignal?: number;
   onRename: (to: string, how: "enter" | "escape" | "blur") => void;
   onCancel?: (how: "enter" | "escape" | "blur") => void;
 }) {
@@ -62,6 +65,13 @@ export function LaneTitle({
     else if (fresh) onCancel(how);
     if (how !== "blur" && !fresh) requestAnimationFrame(() => box.current?.querySelector<HTMLElement>("button")?.focus());
   };
+
+  const seen = useRef(editSignal);
+  useEffect(() => {
+    const bumped = editSignal > seen.current;
+    seen.current = editSignal;
+    if (bumped) start();
+  });
 
   const tap = useDoubleTap(start);
 
