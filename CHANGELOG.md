@@ -33,6 +33,8 @@ All notable changes to note-scion are listed here. The format follows
   table gets a number ("Status 2"). The values in the column stay with it. A single click still opens
   the property menu, which has the same name field.
 
+- `bun run check:markdown` runs the Markdown round-trip check in `scripts/check-markdown.mts`,
+  which nothing ran before. CI does not run it yet, so run it before you push.
 - You can see what Claude changed on a page. Blocks Claude added or changed since you
   last saved the page get a quiet slate rule in the left margin, and the save status
   ("Claude Code edited 4m ago") opens a list of the changes in words: "Added a to-do at

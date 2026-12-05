@@ -33,6 +33,7 @@
     "lint": "next lint",
     "typecheck": "tsc --noEmit",
     "test": "bun test",
+    "check:markdown": "bun scripts/check-markdown.mts",
     "db:migrate": "bun scripts/migrate.mjs"
   },
   "dependencies": {

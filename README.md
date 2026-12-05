@@ -193,6 +193,7 @@ bun dev                      # http://localhost:3000
 | `bun run typecheck` | Type-check |
 | `bun run lint` | Lint |
 | `bun run test` | Run the tests (no database needed: they use an in-memory fake) |
+| `bun run check:markdown` | Check that the Markdown the app reads and writes round-trips, against `scripts/fixtures` (no database). Run it locally; CI does not run it yet |
 | `bun run db:migrate` | Create the tables |
 
 ### The demo
