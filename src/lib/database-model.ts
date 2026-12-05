@@ -439,6 +439,31 @@ export function deleteOption(db: DatabaseData, propertyName: string, name: strin
   };
 }
 
+/**
+ * Undoes deleteOption: puts `option` back at `index` (clamped) unless an option of that name exists again,
+ * and gives it back to the rows in `rowIds` that still exist and have no value for the property.
+ */
+export function restoreOption(db: DatabaseData, propertyName: string, option: DbOption, index: number, rowIds: string[]): DatabaseData {
+  const property = db.properties.find((p) => p.name === propertyName);
+  if (!property || !isOptionType(property.type)) return db;
+  const options = property.options ?? [];
+  const back: DbOption = property.type === "status" ? { name: option.name, group: option.group ?? "todo" } : { name: option.name };
+  const next = options.some((o) => o.name === option.name)
+    ? db
+    : withProperty(db, propertyName, (p) => {
+        const list = [...options];
+        list.splice(Math.max(0, Math.min(list.length, index)), 0, back);
+        return { ...p, options: list };
+      });
+  const ids = new Set(rowIds);
+  return {
+    ...next,
+    rows: next.rows.map((row) =>
+      ids.has(row.id) && cellOf(row, propertyName) === undefined ? { ...row, cells: { ...row.cells, [propertyName]: option.name } } : row
+    ),
+  };
+}
+
 export function moveOption(db: DatabaseData, propertyName: string, name: string, by: -1 | 1): DatabaseData {
   return withProperty(db, propertyName, (p) => {
     const options = [...(p.options ?? [])];
@@ -481,6 +506,45 @@ export function moveRow(
     at = last < 0 ? rest.length : last + 1;
   }
   return { ...moved, rows: [...rest.slice(0, at), row, ...rest.slice(at)] };
+}
+
+export type CardStep = "up" | "down" | "left" | "right";
+
+/**
+ * Moves a card one place up or down in its lane, or to the same place in the lane beside it (its end when
+ * that lane is shorter). `lanes` are the board's shown lanes in order, null for the "No ..." lane. Returns
+ * null when the card cannot go that way.
+ */
+export function stepCard(
+  db: DatabaseData,
+  propertyName: string,
+  rowId: string,
+  step: CardStep,
+  lanes: (string | null)[]
+): { db: DatabaseData; column: string | null; index: number; count: number } | null {
+  const property = db.properties.find((p) => p.name === propertyName);
+  if (!property || !isOptionType(property.type)) return null;
+  const columns = boardColumns(db, property).filter((c) => lanes.includes(c.key));
+  columns.sort((a, b) => lanes.indexOf(a.key) - lanes.indexOf(b.key));
+  const from = columns.findIndex((c) => c.rows.some((r) => r.id === rowId));
+  if (from < 0) return null;
+  const rows = columns[from].rows;
+  const index = rows.findIndex((r) => r.id === rowId);
+  if (step === "up" || step === "down") {
+    const to = step === "up" ? index - 1 : index + 1;
+    if (to < 0 || to >= rows.length) return null;
+    const before = step === "up" ? rows[to].id : rows[to + 1]?.id ?? null;
+    return { db: moveRow(db, rowId, propertyName, columns[from].key, before), column: columns[from].key, index: to, count: rows.length };
+  }
+  const lane = columns[from + (step === "left" ? -1 : 1)];
+  if (!lane) return null;
+  const at = Math.min(index, lane.rows.length);
+  return {
+    db: moveRow(db, rowId, propertyName, lane.key, lane.rows[at]?.id ?? null),
+    column: lane.key,
+    index: at,
+    count: lane.rows.length + 1,
+  };
 }
 
 export function setBoardName(db: DatabaseData, name: string): DatabaseData {

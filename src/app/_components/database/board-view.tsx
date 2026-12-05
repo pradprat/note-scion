@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useId, useRef, useState, type DragEvent } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import { ArrowRightLeft, GripVertical, Plus } from "lucide-react";
 import { cn } from "@/lib/utils";
 import {
@@ -11,31 +11,33 @@ import {
   cellOf,
   freeOptionName,
   groupProperty,
+  deleteOption,
   moveOptionTo,
+  restoreOption,
+  setOptionGroup,
   moveRow,
   renameOption,
   setCell,
+  stepCard,
+  type CardStep,
   type DatabaseData,
   type DbRow,
 } from "@/lib/database-model";
 import { AddLane } from "./add-lane";
+import { CardComposer } from "./card-composer";
+import { Announcer } from "./announcer";
+import { useCardDrag } from "./card-drag";
 import { CellSummary, StatusIcon } from "./cells";
+import { LaneMenu } from "./lane-menu";
 import { LaneTitle } from "./lane-title";
+import { toast } from "@/lib/toast";
 import { useLaneReorder } from "./lane-reorder";
 import { useStableKeys } from "./stable-keys";
 import type { Apply } from "./table-view";
 
-interface Drop {
-  column: string | null;
-  before: string | null;
-}
-
 export function BoardView({ db, apply, openRow }: { db: DatabaseData; apply: Apply; openRow: (id: string) => void }) {
   const root = useRef<HTMLDivElement>(null);
   const refocus = useRef<string | null>(null);
-  const dragging = useRef<string | null>(null);
-  const [lifted, setLifted] = useState<string | null>(null);
-  const [drop, setDrop] = useState<Drop | null>(null);
   const [adding, setAdding] = useState(false);
   const draft = useRef<HTMLElement>(null);
   const focusLane = useRef<string | null>(null);
@@ -43,7 +45,11 @@ export function BoardView({ db, apply, openRow }: { db: DatabaseData; apply: App
   const property = groupProperty(db);
   const keys = useStableKeys();
   const [announced, setAnnounced] = useState("");
+  const [composing, setComposing] = useState<{ column: string | null } | null>(null);
+  const [renameLane, setRenameLane] = useState<{ name: string; n: number } | null>(null);
   const helpId = useId();
+  const cardHelpId = useId();
+  const refocusCard = useRef<string | null>(null);
   const laneNames = (property?.options ?? []).map((o) => o.name);
   const reorder = useLaneReorder(
     root,
@@ -51,20 +57,29 @@ export function BoardView({ db, apply, openRow }: { db: DatabaseData; apply: App
     (name, to) => property && apply((now) => moveOptionTo(now, property.name, name, to)),
     setAnnounced
   );
+  const cards = useCardDrag(
+    root,
+    (id, column, before) => property && apply((now) => moveRow(now, id, property.name, column, before)),
+    (column) => column ?? `No ${property?.name ?? "value"}`,
+    setAnnounced
+  );
+  const drag = cards.drag;
 
   const [moreRight, setMoreRight] = useState(false);
   const measure = () => {
     const el = root.current;
     if (el) setMoreRight(el.scrollLeft + el.clientWidth < el.scrollWidth - 4);
   };
+  // Lanes and cards change the scroll width without resizing the board, so measure after every render,
+  // but keep one observer for the board's own size.
+  useEffect(measure);
   useEffect(() => {
-    measure();
     const el = root.current;
     if (!el || typeof ResizeObserver === "undefined") return;
     const observer = new ResizeObserver(measure);
     observer.observe(el);
     return () => observer.disconnect();
-  });
+  }, []);
 
   // Scroll only the board sideways, never the page: scrollIntoView also moves the page when a phone keyboard opens.
   const reveal = (lane: HTMLElement | null) => {
@@ -94,6 +109,15 @@ export function BoardView({ db, apply, openRow }: { db: DatabaseData; apply: App
   });
 
   useEffect(() => {
+    const id = refocusCard.current;
+    if (!id) return;
+    refocusCard.current = null;
+    const button = root.current?.querySelector<HTMLElement>(`[data-card="${CSS.escape(id)}"] [data-open]`);
+    if (button && document.activeElement !== button) button.focus({ preventScroll: true });
+    reveal(button?.closest<HTMLElement>("[data-column]") ?? null);
+  });
+
+  useEffect(() => {
     if (!refocus.current) return;
     root.current?.querySelector<HTMLElement>(`[data-card="${refocus.current}"] select`)?.focus();
     refocus.current = null;
@@ -119,26 +143,41 @@ export function BoardView({ db, apply, openRow }: { db: DatabaseData; apply: App
   const columns = boardColumns(db, property).filter((column) => column.key !== null || column.rows.length > 0);
   const shown = db.properties.filter((p) => p !== title && p.name !== property.name).slice(0, 3);
 
-  const addCard = (key: string | null) => {
-    let id = "";
+  const addCard = (key: string | null, name: string) => {
     apply((current) => {
       const next = addRow(current);
-      id = next.id;
-      return key === null ? next.db : setCell(next.db, next.id, property.name, key);
+      const titled = setCell(next.db, next.id, title.name, name);
+      return key === null ? titled : setCell(titled, next.id, property.name, key);
     });
-    openRow(id);
+    setAnnounced(`Added ${name} to ${key ?? `No ${property.name}`}`);
   };
 
-  const target = (event: DragEvent<HTMLElement>, column: string | null): Drop => {
-    const cards = Array.from(event.currentTarget.querySelectorAll<HTMLElement>("[data-card]"));
-    const next = cards.find((card) => {
-      const box = card.getBoundingClientRect();
-      return event.clientY < box.top + box.height / 2 && card.dataset.card !== dragging.current;
-    });
-    return { column, before: next?.dataset.card ?? null };
+  const stopComposing = (key: string | null, how: "enter" | "escape" | "blur") => {
+    setComposing(null);
+    if (how === "blur") return;
+    requestAnimationFrame(() =>
+      root.current
+        ?.querySelector<HTMLElement>(`[data-column="${CSS.escape(key ?? "")}"] [data-add-card]`)
+        ?.focus({ preventScroll: true })
+    );
   };
 
-  const renameLane = (from: string, to: string) =>
+  const deleteLane = (name: string) => {
+    const options = property.options ?? [];
+    const index = options.findIndex((o) => o.name === name);
+    if (index < 0) return;
+    const option = options[index];
+    const ids = db.rows.filter((r) => cellOf(r, property.name) === name).map((r) => r.id);
+    const groupBy = property.name;
+    apply((now) => deleteOption(now, groupBy, name));
+    const cardsText = ids.length === 0 ? "" : ids.length === 1 ? ", its card moved to No " + groupBy : `, its ${ids.length} cards moved to No ${groupBy}`;
+    setAnnounced(`Lane ${name} deleted${cardsText}`);
+    toast(`Deleted lane ${name}${cardsText}`, {
+      action: { label: "Undo", onClick: () => apply((now) => restoreOption(now, groupBy, option, index, ids)) },
+    });
+  };
+
+  const commitRename = (from: string, to: string) =>
     apply((now) => {
       const next = renameOption(now, property.name, from, to);
       const index = now.properties.find((p) => p.name === property.name)?.options?.findIndex((o) => o.name === from) ?? -1;
@@ -157,50 +196,72 @@ export function BoardView({ db, apply, openRow }: { db: DatabaseData; apply: App
     apply((now) => addLane(now, property.name, to).db);
   };
 
-  const clear = () => {
-    dragging.current = null;
-    setLifted(null);
-    setDrop(null);
+  const STEPS: Record<string, CardStep> = { ArrowUp: "up", ArrowDown: "down", ArrowLeft: "left", ArrowRight: "right" };
+  const stepKey = (event: React.KeyboardEvent, row: DbRow) => {
+    const step = STEPS[event.key];
+    if (!step || !event.altKey || !event.shiftKey || event.metaKey || event.ctrlKey) return;
+    event.preventDefault();
+    const name = nameOf(row);
+    let result: ReturnType<typeof stepCard> = null;
+    const lanes = columns.map((c) => c.key);
+    apply((now) => {
+      result = stepCard(now, property.name, row.id, step, lanes);
+      return result?.db ?? now;
+    });
+    const moved = result as ReturnType<typeof stepCard>;
+    if (!moved) {
+      setAnnounced(`${name} can't move ${step}`);
+      return;
+    }
+    refocusCard.current = row.id;
+    setAnnounced(`${name} moved to ${moved.column ?? `No ${property.name}`}, position ${moved.index + 1} of ${moved.count}`);
   };
 
-  const card = (row: DbRow) => {
-    const name = String(cellOf(row, title.name) ?? "") || "Untitled";
-    const current = (cellOf(row, property.name) as string | undefined) ?? "";
+  const nameOf = (row: DbRow) => String(cellOf(row, title.name) ?? "") || "Untitled";
+
+  const body = (row: DbRow) => {
+    const name = nameOf(row);
     const chips = shown.filter((p) => cellOf(row, p.name) !== undefined);
     return (
-      <div key={row.id}>
-        {drop?.before === row.id && <div className="mb-2 h-0.5 rounded bg-foreground/40" />}
+      <>
+        <span className={cn("block text-sm leading-snug", name === "Untitled" && "text-muted-foreground")}>{name}</span>
+        {chips.length > 0 && (
+          <span className="mt-1.5 flex flex-wrap items-center gap-x-2 gap-y-1">
+            {chips.map((p) => (
+              <CellSummary key={p.name} property={p} value={cellOf(row, p.name)} />
+            ))}
+          </span>
+        )}
+      </>
+    );
+  };
+
+  const slot = <div aria-hidden className="rounded-md border border-dashed border-foreground/25 bg-foreground/[0.03]" style={{ height: drag?.height }} />;
+
+  const card = (row: DbRow) => {
+    const name = nameOf(row);
+    const current = (cellOf(row, property.name) as string | undefined) ?? "";
+    const lifted = drag?.id === row.id;
+    return (
+      <div key={row.id} className="contents">
+        {drag?.before === row.id && slot}
         <div
           data-card={row.id}
-          draggable
-          onDragStart={(event) => {
-            dragging.current = row.id;
-            event.dataTransfer.effectAllowed = "move";
-            event.dataTransfer.setData("text/plain", name);
-            setTimeout(() => dragging.current === row.id && setLifted(row.id));
-          }}
-          onDragEnd={clear}
-          className={cn(
-            "group/card relative rounded-md border bg-background transition-opacity duration-120",
-            lifted === row.id && "opacity-40"
-          )}
+          hidden={lifted}
+          className="group/card relative rounded-md border bg-background [-webkit-touch-callout:none]"
         >
           <button
             type="button"
+            data-open
             onClick={() => openRow(row.id)}
+            onPointerDown={(event) => cards.start(event, row.id, name)}
+            onKeyDown={(event) => stepKey(event, row)}
             aria-label={`Open ${name}`}
-            className="block w-full cursor-pointer rounded-md px-2.5 py-2 pr-9 text-left outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            aria-describedby={cardHelpId}
+            aria-keyshortcuts="Alt+Shift+ArrowUp Alt+Shift+ArrowDown Alt+Shift+ArrowLeft Alt+Shift+ArrowRight"
+            className="block w-full cursor-pointer select-none rounded-md px-2.5 py-2 pr-9 text-left outline-none focus-visible:ring-2 focus-visible:ring-ring"
           >
-            <span className={cn("block text-sm leading-snug", name === "Untitled" && "text-muted-foreground")}>
-              {name}
-            </span>
-            {chips.length > 0 && (
-              <span className="mt-1.5 flex flex-wrap items-center gap-x-2 gap-y-1">
-                {chips.map((p) => (
-                  <CellSummary key={p.name} property={p} value={cellOf(row, p.name)} />
-                ))}
-              </span>
-            )}
+            {body(row)}
           </button>
           <label
             title="Move to"
@@ -234,36 +295,20 @@ export function BoardView({ db, apply, openRow }: { db: DatabaseData; apply: App
     <div ref={root} data-more-right={moreRight || undefined} onScroll={measure} className="notes-board relative flex items-start gap-3 overflow-x-auto pb-2">
       {columns.map((column) => {
         const name = column.key ?? `No ${property.name}`;
-        const over = drop?.column === column.key;
+        const over = drag?.column === column.key;
         return (
           <section
             key={column.key === null ? "\0none" : keys.keyOf(column.key)}
             data-lane={column.key ?? undefined}
+            data-column={column.key ?? ""}
             aria-label={`${name}, ${column.rows.length} ${column.rows.length === 1 ? "card" : "cards"}`}
-            onDragOver={(event) => {
-              if (!dragging.current) return;
-              event.preventDefault();
-              event.dataTransfer.dropEffect = "move";
-              const next = target(event, column.key);
-              if (!drop || drop.column !== next.column || drop.before !== next.before) setDrop(next);
-            }}
-            onDragLeave={(event) => {
-              if (!event.currentTarget.contains(event.relatedTarget as Node | null)) setDrop(null);
-            }}
-            onDrop={(event) => {
-              event.preventDefault();
-              const id = dragging.current;
-              const landing = target(event, column.key);
-              clear();
-              if (id) apply((now) => moveRow(now, id, property.name, column.key, landing.before));
-            }}
             className={cn(
               "group/lane w-64 shrink-0 rounded-lg bg-muted/50 p-2 transition-colors duration-120 [@media(max-width:480px)]:w-60",
               over && "bg-muted",
               reorder.drag?.name === column.key && "opacity-40"
             )}
           >
-            <header className="mb-2 flex items-center gap-1.5 px-1">
+            <header className="mb-2 flex items-center gap-1.5 px-1 [@media(pointer:coarse)]:gap-1">
               {column.key !== null && (
                 <button
                   type="button"
@@ -288,22 +333,53 @@ export function BoardView({ db, apply, openRow }: { db: DatabaseData; apply: App
               {column.key === null ? (
                 <h4 className="min-w-0 flex-1 truncate text-sm font-medium">{name}</h4>
               ) : (
-                <LaneTitle name={column.key} onRename={(to) => renameLane(column.key!, to)} />
+                <LaneTitle
+                  name={column.key}
+                  onRename={(to) => commitRename(column.key!, to)}
+                  editSignal={renameLane?.name === column.key ? renameLane.n : 0}
+                />
               )}
               <span className="text-xs tabular-nums text-muted-foreground">{column.rows.length}</span>
+              {column.key !== null && (
+                <LaneMenu
+                  name={column.key}
+                  group={property.type === "status" ? column.group ?? "todo" : undefined}
+                  index={laneNames.indexOf(column.key)}
+                  count={laneNames.length}
+                  onRename={() => setRenameLane((prev) => ({ name: column.key!, n: (prev?.n ?? 0) + 1 }))}
+                  onGroup={(group) => apply((now) => setOptionGroup(now, property.name, column.key!, group))}
+                  onMove={(by) => {
+                    const to = laneNames.indexOf(column.key!) + by;
+                    apply((now) => moveOptionTo(now, property.name, column.key!, to));
+                    setAnnounced(`Lane ${column.key} moved to position ${to + 1} of ${laneNames.length}`);
+                  }}
+                  onDelete={() => deleteLane(column.key!)}
+                />
+              )}
               <button
                 type="button"
                 aria-label={`Add a card to ${name}`}
                 title="Add a card"
-                onClick={() => addCard(column.key)}
-                className="flex h-7 w-7 items-center justify-center rounded text-muted-foreground transition-colors duration-120 hover:bg-accent hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring [@media(pointer:coarse)]:h-10 [@media(pointer:coarse)]:w-10"
+                data-add-card
+                onClick={() => setComposing({ column: column.key })}
+                className="flex h-7 w-7 shrink-0 items-center justify-center rounded text-muted-foreground transition-colors duration-120 hover:bg-accent hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring [@media(pointer:coarse)]:h-10 [@media(pointer:coarse)]:w-8"
               >
                 <Plus aria-hidden size={14} />
               </button>
             </header>
-            <div className="min-h-8 space-y-2">
+            <div className="flex min-h-8 flex-col gap-2">
               {column.rows.map(card)}
-              {over && drop.before === null && <div className="h-0.5 rounded bg-foreground/40" />}
+              {over && drag.before === null && slot}
+              {composing && composing.column === column.key && (
+                <CardComposer
+                  lane={name}
+                  onAdd={(text) => addCard(column.key, text)}
+                  onClose={(how) => stopComposing(column.key, how)}
+                />
+              )}
+              {column.rows.length === 0 && !over && composing?.column !== column.key && (
+                <p className="flex h-16 select-none items-center justify-center text-xs text-muted-foreground">No cards</p>
+              )}
             </div>
           </section>
         );
@@ -337,12 +413,26 @@ export function BoardView({ db, apply, openRow }: { db: DatabaseData; apply: App
           {reorder.drag.name}
         </div>
       )}
+      {drag && (
+        <div
+          ref={cards.ghost}
+          aria-hidden
+          className="pointer-events-none fixed left-0 top-0 z-50 rounded-md border bg-background px-2.5 py-2 pr-9 shadow-md"
+          style={{ width: drag.width }}
+        >
+          {(() => {
+            const row = db.rows.find((r) => r.id === drag.id);
+            return row ? body(row) : drag.title;
+          })()}
+        </div>
+      )}
       <span id={helpId} className="sr-only">
         Drag to reorder, or press Enter, move with the arrow keys, then Enter again to drop.
       </span>
-      <span role="status" aria-live="polite" className="sr-only">
-        {announced}
+      <span id={cardHelpId} className="sr-only">
+        Alt+Shift with the arrow keys moves the card.
       </span>
+      <Announcer text={announced} />
     </div>
   );
 }

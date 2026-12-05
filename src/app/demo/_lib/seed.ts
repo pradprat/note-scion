@@ -195,7 +195,7 @@ Type \`@\` followed by **today**, **tomorrow**, **next monday**, **in 3 days** o
       "✅",
       "Tracking tasks",
       `
-A database is a block of rows with typed properties. Type \`/database\` to add one. This one shows the same rows two ways: switch between **Table** and **Board** with the tabs. ${touch ? "On the board, the arrows on a card move it to another column." : "On the board, drag a card to another column, or use the arrows on the card."}
+A database is a block of rows with typed properties. Type \`/database\` to add one. This one shows the same rows two ways: switch between **Table** and **Board** with the tabs. ${touch ? "On the board, hold a card for a moment and drag it to another column, or use the arrows on the card." : "On the board, drag a card to another column, or use the arrows on the card."} The + on a column adds cards by name, and the ⋯ next to it renames, moves or deletes the column.
 
 ${sampleDatabase()}
 

@@ -8,6 +8,20 @@ All notable changes to note-scion are listed here. The format follows
 
 ### Added
 
+- Drag board cards on a phone or tablet: hold a card for a moment, then drag it to another lane or to another
+  place in its own lane (a quick swipe still scrolls). With a mouse or pen a card picks up as soon as it moves.
+  A dashed slot the size of the card shows where it will land, the board scrolls sideways and the page scrolls
+  up or down when you hold near an edge, and Esc or dropping far off the board puts the card back.
+- Move board cards from the keyboard: with a card focused, Alt+Shift+Up and Down move it within its lane, and
+  Alt+Shift+Left and Right move it to the same place in the lane beside it. Focus stays on the card and a screen
+  reader hears where it went.
+- A menu on each board lane: the ⋯ next to the card count renames the lane, sets where a status lane sits
+  (To do, In progress or Done, which picks its icon), moves it left or right, and deletes it. Its cards go to
+  the "No ..." lane, and the toast's Undo brings the lane back in its place with its cards.
+- An empty board lane says "No cards" and is a taller target to drop a card on.
+- Add cards by name: the + on a lane opens a field at the bottom of the lane. Type a name and press Enter to
+  add the card, and the field stays open for the next one; Enter on an empty field or Esc closes it, and
+  tapping away adds what you typed. Open a card to fill in the rest.
 - Reorder board lanes: drag a lane by the grip next to its title (mouse, touch or pen) and drop it before or
   after another lane; the board scrolls sideways when you hold near its edge. With the keyboard, focus the grip,
   press Enter, move with the arrow keys (Home and End jump to the ends), Enter drops and Esc puts it back.
@@ -86,6 +100,8 @@ All notable changes to note-scion are listed here. The format follows
 
 ### Changed
 
+- The + on a board lane no longer opens the full card dialog with an untitled card; it opens the inline
+  name field instead.
 - The checkbox cells in a database, the Full width toggle and the property menu's Delete and Keep buttons now use
   the shadcn Checkbox, Toggle and Button parts. Behaviour is the same. The one visible change: a checkbox cell is now
   drawn like the to-do boxes in the text (outlined, filled with a tick when checked) instead of the browser's own box. A second small change: the property menu's Delete and Keep buttons now
@@ -170,6 +186,9 @@ All notable changes to note-scion are listed here. The format follows
 
 ### Fixed
 
+- Clicking or tapping a board card opens it again. The board's screen reader announcements sat inside the
+  editor, so opening the card's dialog changed the editor's markup and the board was redrawn, closing the
+  dialog at once. The announcements now live outside the editor.
 - A selected full-width database no longer leaves an empty outlined frame at the old text-column position: the selection ring now follows the database block itself.
 
 - A page with a long list of sub-pages no longer pushes the pages below it out of reach in the sidebar.

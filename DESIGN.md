@@ -512,7 +512,19 @@ The page is the product, and its details are the system's distinctive work.
   quiet Frost Paper chips: a status leads with an outline, half-dot or check instead of a
   color. The board's columns are Frost Paper at half strength with white cards. Row
   actions appear on hover and are always shown on touch screens, where a card's "Move to"
-  is a native menu because drag doesn't work there.
+  is a native menu. A card is dragged with pointer events, so touch works too: a finger
+  holds for 250ms first, so a swipe still scrolls. While it's up, the card floats under
+  the pointer with a medium shadow and a dashed slot of its own height, at 25% ink on a
+  3% tint, marks where it will land. Nothing moves under the pointer, so the slot never
+  flickers. From the keyboard, Alt+Shift with the arrow keys moves a focused card, the
+  same chord that moves a page in the sidebar. Each lane has a ⋯ menu that shows on hover
+  like the grip: Rename, then "Shows as" with the three status icons (status lanes only),
+  Move left and Move right, and Delete lane in Signal Red, the sections split by
+  hairlines. On touch screens the ⋯ and + are 32px wide and 40px tall so a phone-width
+  lane keeps room for its name. Deleting says how many cards moved and offers Undo in a toast. An empty lane
+  holds a 64px space with "No cards" in 12px muted text, which the drop slot replaces
+  while a card is over it. The lane's + opens a name field at the bottom of the lane,
+  shaped like a card with a 2px focus ring and "Type a name…" in muted text.
 - **Picture:** its own block in a 6px-radius frame, never wider than the column. While it
   loads, the frame is Frost Paper with a slow 1.4s pulse (none with reduced motion). A
   picture that can't be loaded becomes a dashed hairline box with "This image couldn't be
