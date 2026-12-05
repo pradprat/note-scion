@@ -4,29 +4,29 @@
 Every DESIGN.md colour converts exactly to a variable (hex re-derived from the HSL values and
 checked equal). **No token change is needed for the programme.** Stock shadcn "slate" values are
 shown only to prove the current theme is already re-themed, so a freshly generated component will
-pick up note-scion colours without edits. The "stock slate" column is quoted from memory of the shadcn template, not re-fetched: treat it as approximate.
+pick up note-scion colours without edits. The two "Stock slate" columns were **verified on 2026-12-05** against the registry file `https://ui.shadcn.com/r/colors/slate.json` (`cssVars.light` and `cssVars.dark`).
 
 ## Colours
 
-| shadcn variable | Light (HSL) | DESIGN.md name | Dark (HSL) | DESIGN.md name | Stock slate would be |
-|---|---|---|---|---|---|
-| `--background` | 0 0% 100% | Paper White #FFFFFF | 216 18.5% 5.3% | Night Ink #0B0D10 | 0 0% 100% / 222.2 84% 4.9% |
-| `--foreground` | 216 18.5% 5.3% | Night Ink | 210 41.2% 93.3% | Frost Paper #E7EEF5 | 222.2 84% 4.9% |
-| `--card`, `--card-foreground` | as background / foreground | | as background / foreground | | same |
-| `--popover` | 0 0% 100% | Paper White | 212.7 19.3% 11.2% | Deep Slate #171C22 | 0 0% 100% / 222.2 84% 4.9% |
-| `--primary` | 212.7 19.3% 11.2% | Deep Slate | 210 41.2% 93.3% | Frost Paper | 222.2 47.4% 11.2% |
-| `--primary-foreground` | 210 41.2% 93.3% | Frost Paper | 216 18.5% 5.3% | Night Ink | 210 40% 98% |
-| `--secondary`, `--accent`, `--muted` (light) | 210 41.2% 93.3% | Frost Paper | | | 210 40% 96.1% |
-| `--secondary`, `--accent` (dark) | | | 211.6 18.4% 20.2% | Graphite #2A333D | 217.2 32.6% 17.5% |
-| `--muted` (dark) | | | 212.7 19.3% 11.2% | Deep Slate | 217.2 32.6% 17.5% |
-| `--muted-foreground` | 210.8 16.6% 43.7% | Slate Pencil #5D6F82 | 211 17% 62% | Lifted Pencil #8E9EAF | 215.4 16.3% 46.9% |
-| `--border` | 210 28% 87% | Pale Rule #D5DEE7 | 211.6 18.4% 20.2% | Graphite | 214.3 31.8% 91.4% |
-| `--input` | 210.8 16.6% 43.7% | Slate Pencil (input stroke) | same | | 214.3 31.8% 91.4% (**differs**: DESIGN.md wants a visible stroke) |
-| `--ring` | 210.8 16.6% 43.7% | Slate Pencil (focus ring) | same | | 222.2 84% 4.9% (**differs**) |
-| `--destructive` | 0 72.2% 50.6% | Signal Red #DC2626 | 0 84.2% 60.2% | #EF4444 | 0 84.2% 60.2% |
-| `--destructive-foreground` | 0 0% 100% | | 216 18.5% 5.3% | | |
-| `--sidebar-*` | Frost Paper bg, Graphite text | | Deep Slate bg, Frost Paper text | | (sidebar block only) |
-| `--scrim` (not in stock shadcn) | 216 18.5% 5.3% | overlay colour | | | n/a |
+| shadcn variable | note-scion light | DESIGN.md name | note-scion dark | DESIGN.md name | Stock slate light | Stock slate dark |
+|---|---|---|---|---|---|---|
+| `--background` | 0 0% 100% | Paper White #FFFFFF | 216 18.5% 5.3% | Night Ink #0B0D10 | 0 0% 100% | 222.2 84% 4.9% |
+| `--foreground` | 216 18.5% 5.3% | Night Ink | 210 41.2% 93.3% | Frost Paper #E7EEF5 | 222.2 84% 4.9% | 210 40% 98% |
+| `--card`, `--card-foreground` | as background / foreground | | as background / foreground | | same as stock background / foreground | same |
+| `--popover` | 0 0% 100% | Paper White | 212.7 19.3% 11.2% | Deep Slate #171C22 | 0 0% 100% | 222.2 84% 4.9% |
+| `--primary` | 212.7 19.3% 11.2% | Deep Slate | 210 41.2% 93.3% | Frost Paper | 222.2 47.4% 11.2% | 210 40% 98% |
+| `--primary-foreground` | 210 41.2% 93.3% | Frost Paper | 216 18.5% 5.3% | Night Ink | 210 40% 98% | 222.2 47.4% 11.2% |
+| `--secondary`, `--accent`, `--muted` (light) | 210 41.2% 93.3% | Frost Paper | | | 210 40% 96.1% | |
+| `--secondary`, `--accent` (dark) | | | 211.6 18.4% 20.2% | Graphite #2A333D | | 217.2 32.6% 17.5% |
+| `--muted` (dark) | | | 212.7 19.3% 11.2% | Deep Slate | | 217.2 32.6% 17.5% |
+| `--muted-foreground` | 210.8 16.6% 43.7% | Slate Pencil #5D6F82 | 211 17% 62% | Lifted Pencil #8E9EAF | 215.4 16.3% 46.9% | 215 20.2% 65.1% |
+| `--border` | 210 28% 87% | Pale Rule #D5DEE7 | 211.6 18.4% 20.2% | Graphite | 214.3 31.8% 91.4% | 217.2 32.6% 17.5% |
+| `--input` | 210.8 16.6% 43.7% | Slate Pencil (input stroke) | same | | 214.3 31.8% 91.4% (**differs**) | 217.2 32.6% 17.5% (**differs**) |
+| `--ring` | 210.8 16.6% 43.7% | Slate Pencil (focus ring) | same | | 222.2 84% 4.9% (**differs**) | 212.7 26.8% 83.9% (**differs**) |
+| `--destructive` | 0 72.2% 50.6% | Signal Red #DC2626 | 0 84.2% 60.2% | #EF4444 | 0 84.2% 60.2% | 0 62.8% 30.6% |
+| `--destructive-foreground` | 0 0% 100% | | 216 18.5% 5.3% | | 210 40% 98% | 210 40% 98% |
+| `--sidebar-*` | Frost Paper bg, Graphite text | | Deep Slate bg, Frost Paper text | | (not in the base colour file) | |
+| `--scrim` | 216 18.5% 5.3% | overlay colour | | | not in stock shadcn | |
 
 Two deliberate departures from stock that generated components rely on: `--input` and `--ring`
 are Slate Pencil, so stock `border-input` and `ring-ring` already render as DESIGN.md says.
@@ -58,13 +58,14 @@ are Slate Pencil, so stock `border-input` and `ring-ring` already render as DESI
 |---|---|---|---|
 | Select trigger | `h-10` | 28 px (`h-7`) in toolbar, 40 px on coarse | pass size via className; do not use stock height |
 | Checkbox | `h-4 w-4`, `border-primary` | 16 px (20 px touch), 1.5 px Slate Pencil, 3 px radius | className override |
-| Menu items | `px-2 py-1.5 text-sm` | dense rows, 44 px on coarse | className override |
-| Touch target | none | **DESIGN.md says 40 px on coarse; the brief says 44 px** | decide, see recommendations.md |
+| Menu items | `px-2 py-1.5 text-sm` | dense rows; coarse height pending the owner decision below | className override |
+| Touch target | none | **OWNER DECISION PENDING: DESIGN.md says 40 px on coarse; the brief says 44 px** | not decided in this PR, see below |
 | Focus ring | `ring-2 ring-ring ring-offset-2` | same, Slate Pencil | stock matches |
 | Animations | `tailwindcss-animate` data-state classes | already installed | none |
 
-## Open item
+## Open item: OWNER DECISION PENDING (40 px or 44 px)
 
-DESIGN.md's coarse-pointer target is 40 px; the brief asks for 44 px. The checklist uses
-44 px as the stricter figure for *new* shadcn parts and flags existing 40 px controls as a
-documentation drift to settle in step 9 (cleanup).
+DESIGN.md sets the coarse-pointer target at **40 px**; the programme brief says **44 px**. This spike does
+**not** choose. Until the owner decides, a PR that touches a control must not make it smaller than it is
+today, and must state in its description which figure it used. The decision belongs in DESIGN.md (step 9 at
+the latest) so the two documents agree.

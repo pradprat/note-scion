@@ -13,7 +13,7 @@ Checked 2026-12-05 against `main` at d7494bb, Windows 11, Node 24, bun 1.x.
   and one dependency (`@radix-ui/react-checkbox`).
 - `bunx shadcn@latest add checkbox select --yes` (throwaway) created `checkbox.tsx` and `select.tsx`.
   Output is Tailwind 3 syntax, `React.forwardRef`, `import * as XPrimitive from "@radix-ui/react-x"`,
-  `cn()` from `@/lib/utils`, lucide icons, `"use client"`. It matches the 12 components already in
+  `cn()` from `@/lib/utils`, lucide icons, `"use client"`. It matches the 13 components already in
   `src/components/ui/`. It did not touch `tailwind.config.ts` or `globals.css`.
 - `typecheck` passed with both generated files and a probe rendering them.
 - Throwaway removed. Nothing from the CLI run is kept in this PR.

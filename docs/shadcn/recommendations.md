@@ -47,10 +47,10 @@ or the existing OpenBot browser is enough. Not built in this spike (no new tooli
 
 ## 6. Things to settle before step 2
 
-1. **44 px or 40 px touch targets**: DESIGN.md says 40; the brief says 44 (theme-tokens.md).
+1. **OWNER DECISION PENDING: 40 px or 44 px touch targets.** DESIGN.md says 40; the brief says 44. Not decided here (theme-tokens.md, behaviour-checklist.md section A).
 2. **AlertDialog**: it changes the inline confirms into a modal. Keep inline, or accept a visible change (inventory row 16).
 3. **Native selects on phones** (rows 5, 6, 7): Radix Select replaces the OS picker. Keep native for "Move to" on touch?
-4. **Budget**: apply 3 kB to First Load only; add a lazy budget (size-baseline.md).
+4. **Budget**: see size-baseline.md, section "Budget rules". First Load per PR and in total against the d7494bb baseline, plus lazy caps. The lazy caps are proposals for the owner to accept.
 5. **Step order**: step 3 (Selects) costs the most kB and loses the phone picker. Consider doing step 4 (Tabs) logic review first.
 
 ## What was not verified

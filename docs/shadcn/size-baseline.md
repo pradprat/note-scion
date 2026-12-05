@@ -39,15 +39,36 @@ So Select + Checkbox cost about 12 kB gzip of lazy code and nothing in First Loa
 Rendering them in the eager `/demo` page instead gave `/demo` 388 kB (+26 kB over main) in a
 first, less controlled run (about 5 kB of that was the lockfile drift described in cli-check.md). That shows what happens if a Select reaches eager code: keep Select behind the existing lazy boundaries.
 
-## Budget proposal
+## Budget rules
 
-- Brief: no PR adds more than 3 kB to any route's First Load; programme total at most 12 kB.
-- Measure with **First Load per route** *and* total chunk gzip, because most components land in lazy chunks.
-- Select and Checkbox together are about 12 kB gzip of lazy code (not measured separately; Select is
-  the larger part). That would break a 3 kB budget if the budget counted lazy code. Suggest the 3 kB
-  budget applies to First Load only, plus a separate lazy-chunk budget (proposal: 25 kB for the programme).
-- Noise: with identical code, a changed lockfile moved First Load by up to 5 kB (see cli-check.md).
-  Re-measure on a clean install, not on a working tree with unrelated dependency changes.
+Baseline = main at d7494bb, clean install: First Load **357 / 362 / 115 kB** (`/[id]` / `/demo` / `/login`),
+all client chunks gzip **588.8 kB**. Every figure below is measured against these, on a clean install
+(`rm -rf node_modules .next && bun install --frozen-lockfile && bun run build`), never on a tree with unrelated dependency changes.
+
+| Budget | Per PR | Whole programme (steps 2 to 9, cumulative) |
+|---|---|---|
+| First Load JS, each of `/[id]`, `/demo`, `/login` | at most **+3 kB** over the previous merged state | at most **+12 kB** over the d7494bb baseline, checked in **every** PR, so per-PR increments cannot compound past 12 kB |
+| Lazy code: total gzip of `.next/static/chunks` | at most **+12 kB** | at most **+25 kB**, i.e. no more than **613.8 kB** |
+
+Rules:
+- A PR fails if it breaks either First Load figure, on any of the three routes. The PR description lists the three
+  numbers, the cumulative increase over d7494bb, and the lazy total.
+- The lazy cap counts everything in `.next/static/chunks` (it includes First Load code), so it also catches code that
+  moved out of a lazy chunk. The 3 kB and 12 kB First Load rules come from the brief. **The lazy caps (12 kB per PR,
+  25 kB total) are this spike's proposal and need the owner's OK.**
+- The cumulative check uses the baseline, not the last PR, so a budget used up early leaves later PRs less room.
+- Select and Checkbox together cost about 12 kB lazy (measured). Step 3 (Selects) will therefore use about half of the
+  programme lazy cap; plan the rest of the programme around that.
+- Re-baseline only by an owner decision, in a PR that changes only this file.
+
+### Measuring lazy total
+
+```
+node -e "const fs=require('fs'),z=require('zlib'),p=require('path');let t=0;(function w(d){for(const f of fs.readdirSync(d,{withFileTypes:true})){const q=p.join(d,f.name);f.isDirectory()?w(q):q.endsWith('.js')&&(t+=z.gzipSync(fs.readFileSync(q)).length)}})('.next/static/chunks');console.log((t/1024).toFixed(1)+' kB gzip')"
+```
+
+Noise: with identical code, a changed lockfile moved First Load by up to 5 kB (see cli-check.md), so a measurement
+taken before `bun update "@radix-ui/*"` is not comparable.
 
 ## How to re-measure
 
