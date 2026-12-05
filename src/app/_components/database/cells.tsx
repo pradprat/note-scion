@@ -2,6 +2,8 @@
 
 import { useEffect, useRef, useState } from "react";
 import { Check, Circle, CircleCheck, CircleDot, X } from "lucide-react";
+import { Checkbox } from "@/components/ui/checkbox";
+import { Textarea } from "@/components/ui/textarea";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { cn } from "@/lib/utils";
 import { dateLabel as relativeLabel, parseISODate } from "@/lib/dates";
@@ -62,10 +64,14 @@ export function TextCell({
   };
   if (multiline) {
     return (
-      <textarea
+      <Textarea
         {...props}
         rows={3}
-        className={cn(CELL_INPUT, "h-auto resize-y py-1.5 leading-snug [@media(pointer:coarse)]:h-auto", className)}
+        className={cn(
+          CELL_INPUT,
+          "h-auto min-h-0 resize-y rounded border-0 py-1.5 text-sm leading-snug ring-offset-0 focus-visible:ring-offset-0 [@media(pointer:coarse)]:h-auto [@media(pointer:coarse)]:text-base",
+          className
+        )}
       />
     );
   }
@@ -136,12 +142,11 @@ export function CheckboxCell({
 }) {
   return (
     <label className="flex h-8 w-8 cursor-pointer items-center justify-center [@media(pointer:coarse)]:h-10 [@media(pointer:coarse)]:w-10">
-      <input
-        type="checkbox"
+      <Checkbox
         checked={value}
         aria-label={label}
-        onChange={(event) => onChange(event.target.checked)}
-        className="h-4 w-4 cursor-pointer accent-foreground"
+        onCheckedChange={(checked) => onChange(checked === true)}
+        className="[@media(pointer:coarse)]:h-5 [@media(pointer:coarse)]:w-5"
       />
     </label>
   );

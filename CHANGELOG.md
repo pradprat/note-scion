@@ -86,6 +86,12 @@ All notable changes to note-scion are listed here. The format follows
 
 ### Changed
 
+- The checkbox cells in a database, the Full width toggle and the property menu's Delete and Keep buttons now use
+  the shadcn Checkbox, Toggle and Button parts. Behaviour is the same. The one visible change: a checkbox cell is now
+  drawn like the to-do boxes in the text (outlined, filled with a tick when checked) instead of the browser's own box. A second small change: the property menu's Delete and Keep buttons now
+  show the standard 2px focus ring with an offset (they showed the browser's outline) and ease their colour on hover.
+  The Radix packages were updated together.
+
 - Autosave is much cheaper on the server. A save used to make the server render the whole
   page and the page tree again and send them back with the reply, every time you paused
   typing. Page bodies are no longer cached on the server, so a save changes nothing that
