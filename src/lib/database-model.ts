@@ -483,6 +483,45 @@ export function moveRow(
   return { ...moved, rows: [...rest.slice(0, at), row, ...rest.slice(at)] };
 }
 
+export type CardStep = "up" | "down" | "left" | "right";
+
+/**
+ * Moves a card one place up or down in its lane, or to the same place in the lane beside it (its end when
+ * that lane is shorter). `lanes` are the board's shown lanes in order, null for the "No ..." lane. Returns
+ * null when the card cannot go that way.
+ */
+export function stepCard(
+  db: DatabaseData,
+  propertyName: string,
+  rowId: string,
+  step: CardStep,
+  lanes: (string | null)[]
+): { db: DatabaseData; column: string | null; index: number; count: number } | null {
+  const property = db.properties.find((p) => p.name === propertyName);
+  if (!property || !isOptionType(property.type)) return null;
+  const columns = boardColumns(db, property).filter((c) => lanes.includes(c.key));
+  columns.sort((a, b) => lanes.indexOf(a.key) - lanes.indexOf(b.key));
+  const from = columns.findIndex((c) => c.rows.some((r) => r.id === rowId));
+  if (from < 0) return null;
+  const rows = columns[from].rows;
+  const index = rows.findIndex((r) => r.id === rowId);
+  if (step === "up" || step === "down") {
+    const to = step === "up" ? index - 1 : index + 1;
+    if (to < 0 || to >= rows.length) return null;
+    const before = step === "up" ? rows[to].id : rows[to + 1]?.id ?? null;
+    return { db: moveRow(db, rowId, propertyName, columns[from].key, before), column: columns[from].key, index: to, count: rows.length };
+  }
+  const lane = columns[from + (step === "left" ? -1 : 1)];
+  if (!lane) return null;
+  const at = Math.min(index, lane.rows.length);
+  return {
+    db: moveRow(db, rowId, propertyName, lane.key, lane.rows[at]?.id ?? null),
+    column: lane.key,
+    index: at,
+    count: lane.rows.length + 1,
+  };
+}
+
 export function setBoardName(db: DatabaseData, name: string): DatabaseData {
   const { boardName: _previous, ...views } = db.views;
   const boardName = cleanBoardName(name);

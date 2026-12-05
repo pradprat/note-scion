@@ -12,6 +12,9 @@ All notable changes to note-scion are listed here. The format follows
   place in its own lane (a quick swipe still scrolls). With a mouse or pen a card picks up as soon as it moves.
   A dashed slot the size of the card shows where it will land, the board scrolls sideways and the page scrolls
   up or down when you hold near an edge, and Esc or dropping far off the board puts the card back.
+- Move board cards from the keyboard: with a card focused, Alt+Shift+Up and Down move it within its lane, and
+  Alt+Shift+Left and Right move it to the same place in the lane beside it. Focus stays on the card and a screen
+  reader hears where it went.
 
 - Reorder board lanes: drag a lane by the grip next to its title (mouse, touch or pen) and drop it before or
   after another lane; the board scrolls sideways when you hold near its edge. With the keyboard, focus the grip,

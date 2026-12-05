@@ -516,7 +516,8 @@ The page is the product, and its details are the system's distinctive work.
   holds for 250ms first, so a swipe still scrolls. While it's up, the card floats under
   the pointer with a medium shadow and a dashed slot of its own height, at 25% ink on a
   3% tint, marks where it will land. Nothing moves under the pointer, so the slot never
-  flickers.
+  flickers. From the keyboard, Alt+Shift with the arrow keys moves a focused card, the
+  same chord that moves a page in the sidebar.
 - **Picture:** its own block in a 6px-radius frame, never wider than the column. While it
   loads, the frame is Frost Paper with a slow 1.4s pulse (none with reduced motion). A
   picture that can't be loaded becomes a dashed hairline box with "This image couldn't be

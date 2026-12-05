@@ -15,6 +15,8 @@ import {
   moveRow,
   renameOption,
   setCell,
+  stepCard,
+  type CardStep,
   type DatabaseData,
   type DbRow,
 } from "@/lib/database-model";
@@ -38,6 +40,8 @@ export function BoardView({ db, apply, openRow }: { db: DatabaseData; apply: App
   const keys = useStableKeys();
   const [announced, setAnnounced] = useState("");
   const helpId = useId();
+  const cardHelpId = useId();
+  const refocusCard = useRef<string | null>(null);
   const laneNames = (property?.options ?? []).map((o) => o.name);
   const reorder = useLaneReorder(
     root,
@@ -97,6 +101,15 @@ export function BoardView({ db, apply, openRow }: { db: DatabaseData; apply: App
   });
 
   useEffect(() => {
+    const id = refocusCard.current;
+    if (!id) return;
+    refocusCard.current = null;
+    const button = root.current?.querySelector<HTMLElement>(`[data-card="${CSS.escape(id)}"] [data-open]`);
+    if (button && document.activeElement !== button) button.focus({ preventScroll: true });
+    reveal(button?.closest<HTMLElement>("[data-column]") ?? null);
+  });
+
+  useEffect(() => {
     if (!refocus.current) return;
     root.current?.querySelector<HTMLElement>(`[data-card="${refocus.current}"] select`)?.focus();
     refocus.current = null;
@@ -151,6 +164,27 @@ export function BoardView({ db, apply, openRow }: { db: DatabaseData; apply: App
     apply((now) => addLane(now, property.name, to).db);
   };
 
+  const STEPS: Record<string, CardStep> = { ArrowUp: "up", ArrowDown: "down", ArrowLeft: "left", ArrowRight: "right" };
+  const stepKey = (event: React.KeyboardEvent, row: DbRow) => {
+    const step = STEPS[event.key];
+    if (!step || !event.altKey || !event.shiftKey || event.metaKey || event.ctrlKey) return;
+    event.preventDefault();
+    const name = nameOf(row);
+    let result: ReturnType<typeof stepCard> = null;
+    const lanes = columns.map((c) => c.key);
+    apply((now) => {
+      result = stepCard(now, property.name, row.id, step, lanes);
+      return result?.db ?? now;
+    });
+    const moved = result as ReturnType<typeof stepCard>;
+    if (!moved) {
+      setAnnounced(`${name} can't move ${step}`);
+      return;
+    }
+    refocusCard.current = row.id;
+    setAnnounced(`${name} moved to ${moved.column ?? `No ${property.name}`}, position ${moved.index + 1} of ${moved.count}`);
+  };
+
   const nameOf = (row: DbRow) => String(cellOf(row, title.name) ?? "") || "Untitled";
 
   const body = (row: DbRow) => {
@@ -189,7 +223,10 @@ export function BoardView({ db, apply, openRow }: { db: DatabaseData; apply: App
             data-open
             onClick={() => openRow(row.id)}
             onPointerDown={(event) => cards.start(event, row.id, name)}
+            onKeyDown={(event) => stepKey(event, row)}
             aria-label={`Open ${name}`}
+            aria-describedby={cardHelpId}
+            aria-keyshortcuts="Alt+Shift+ArrowUp Alt+Shift+ArrowDown Alt+Shift+ArrowLeft Alt+Shift+ArrowRight"
             className="block w-full cursor-pointer select-none rounded-md px-2.5 py-2 pr-9 text-left outline-none focus-visible:ring-2 focus-visible:ring-ring"
           >
             {body(row)}
@@ -328,6 +365,9 @@ export function BoardView({ db, apply, openRow }: { db: DatabaseData; apply: App
       )}
       <span id={helpId} className="sr-only">
         Drag to reorder, or press Enter, move with the arrow keys, then Enter again to drop.
+      </span>
+      <span id={cardHelpId} className="sr-only">
+        Alt+Shift with the arrow keys moves the card.
       </span>
       <Announcer text={announced} />
     </div>
