@@ -69,7 +69,7 @@ export function TextCell({
         rows={3}
         className={cn(
           CELL_INPUT,
-          "h-auto min-h-0 resize-y rounded border-0 py-1.5 leading-snug ring-offset-0 focus-visible:ring-offset-0 [@media(pointer:coarse)]:h-auto",
+          "h-auto min-h-0 resize-y rounded border-0 py-1.5 text-sm leading-snug ring-offset-0 focus-visible:ring-offset-0 [@media(pointer:coarse)]:h-auto [@media(pointer:coarse)]:text-base",
           className
         )}
       />

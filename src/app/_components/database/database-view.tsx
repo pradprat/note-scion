@@ -1,9 +1,9 @@
 "use client";
 
-import { Toggle } from "@/components/ui/toggle";
 import { useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent } from "react";
 import { ChevronsLeftRight, ChevronsRightLeft, Pencil } from "lucide-react";
 import { NodeViewWrapper, type ReactNodeViewProps } from "@tiptap/react";
+import { Toggle } from "@/components/ui/toggle";
 import { cn } from "@/lib/utils";
 import { toAttrs } from "@/lib/database";
 import {
