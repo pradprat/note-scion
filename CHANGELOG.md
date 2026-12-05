@@ -175,6 +175,9 @@ All notable changes to note-scion are listed here. The format follows
 
 ### Fixed
 
+- Clicking or tapping a board card opens it again. The board's screen reader announcements sat inside the
+  editor, so opening the card's dialog changed the editor's markup and the board was redrawn, closing the
+  dialog at once. The announcements now live outside the editor.
 - A selected full-width database no longer leaves an empty outlined frame at the old text-column position: the selection ring now follows the database block itself.
 
 - A page with a long list of sub-pages no longer pushes the pages below it out of reach in the sidebar.

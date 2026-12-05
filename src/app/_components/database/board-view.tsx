@@ -19,6 +19,7 @@ import {
   type DbRow,
 } from "@/lib/database-model";
 import { AddLane } from "./add-lane";
+import { Announcer } from "./announcer";
 import { useCardDrag } from "./card-drag";
 import { CellSummary, StatusIcon } from "./cells";
 import { LaneTitle } from "./lane-title";
@@ -328,9 +329,7 @@ export function BoardView({ db, apply, openRow }: { db: DatabaseData; apply: App
       <span id={helpId} className="sr-only">
         Drag to reorder, or press Enter, move with the arrow keys, then Enter again to drop.
       </span>
-      <span role="status" aria-live="polite" className="sr-only">
-        {announced}
-      </span>
+      <Announcer text={announced} />
     </div>
   );
 }
