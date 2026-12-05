@@ -1,5 +1,6 @@
 "use client";
 
+import { Toggle } from "@/components/ui/toggle";
 import { useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent } from "react";
 import { ChevronsLeftRight, ChevronsRightLeft, Pencil } from "lucide-react";
 import { NodeViewWrapper, type ReactNodeViewProps } from "@tiptap/react";
@@ -246,19 +247,15 @@ export default function DatabaseView({ node, editor, getPos }: ReactNodeViewProp
           </label>
         )}
           {!nested && (
-          <button
-            type="button"
-            aria-pressed={wide}
+          <Toggle
+            pressed={wide}
+            onPressedChange={(next) => apply((current) => setWide(current, next))}
             aria-label="Full width"
             title={wide ? "Back to page width" : "Use the full width of the page"}
-            onClick={() => apply((current) => setWide(current, !wide))}
-            className={cn(
-              "hidden h-8 w-8 shrink-0 place-items-center rounded text-muted-foreground outline-none hover:bg-accent hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring sm:grid [@media(pointer:coarse)]:h-11 [@media(pointer:coarse)]:w-11",
-              wide && "bg-accent text-foreground"
-            )}
+            className="hidden h-8 w-8 min-w-0 shrink-0 place-items-center rounded px-0 focus-visible:ring-offset-0 data-[state=on]:text-foreground sm:grid [@media(pointer:coarse)]:h-11 [@media(pointer:coarse)]:w-11"
           >
             {wide ? <ChevronsRightLeft aria-hidden className="h-4 w-4" /> : <ChevronsLeftRight aria-hidden className="h-4 w-4" />}
-          </button>
+          </Toggle>
           )}
         </div>
       </div>

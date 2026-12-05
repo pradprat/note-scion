@@ -1,5 +1,6 @@
 "use client";
 
+import { Button } from "@/components/ui/button";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import {
   Calendar,
@@ -248,20 +249,20 @@ export function PropertyMenu({
               <div className="px-1">
                 <p className="pb-2 text-sm">Delete “{property.name}” and its values?</p>
                 <div className="flex gap-2">
-                  <button
-                    type="button"
+                  <Button
+                    variant="destructive"
                     onClick={() => apply((db) => deleteProperty(db, property.name))}
-                    className="h-8 rounded-md bg-destructive px-3 text-sm font-medium text-destructive-foreground hover:bg-destructive/90 [@media(pointer:coarse)]:h-10"
+                    className="h-8 px-3 py-0 [@media(pointer:coarse)]:h-10"
                   >
                     Delete
-                  </button>
-                  <button
-                    type="button"
+                  </Button>
+                  <Button
+                    variant="ghost"
                     onClick={() => setConfirming(false)}
-                    className="h-8 rounded-md px-3 text-sm hover:bg-accent [@media(pointer:coarse)]:h-10"
+                    className="h-8 px-3 py-0 font-normal [@media(pointer:coarse)]:h-10"
                   >
                     Keep
-                  </button>
+                  </Button>
                 </div>
               </div>
             ) : (
