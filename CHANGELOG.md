@@ -194,6 +194,9 @@ All notable changes to note-scion are listed here. The format follows
 - Voice control and screen readers get better names: a board card is now named by what you see on it ("Open" followed by
   the title and chips), board lane titles are real headings, the sidebar is a labelled landmark, and each to-do's text
   is no longer spoken a third time.
+- A screen reader no longer reads "Editing", "Saving…" and "Saved" on every pause while you type: it hears "Saved" once
+  per save, and "Couldn't save this page" when saving fails. The board's spoken updates ("moved to Done…") are cleared after
+  a few seconds instead of lingering.
 - The ring around a selected block (paragraph, table, database, board, image and the title) is now easy to see: it uses the focus-ring colour (about 5.2:1 on the light page and 3.8:1 on the dark page, where the old ring was 1.4:1 and 1.5:1) instead of the faint border colour, which meets the 3:1 contrast WCAG 1.4.11 asks for. Ordinary borders are unchanged.
 - Clicking or tapping a board card opens it again. The board's screen reader announcements sat inside the
   editor, so opening the card's dialog changed the editor's markup and the board was redrawn, closing the
