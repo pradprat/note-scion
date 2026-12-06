@@ -35,6 +35,8 @@ import { useLaneReorder } from "./lane-reorder";
 import { useStableKeys } from "./stable-keys";
 import type { Apply } from "./table-view";
 
+const ANNOUNCE_CLEAR_MS = 6000;
+
 export function BoardView({ db, apply, openRow }: { db: DatabaseData; apply: Apply; openRow: (id: string) => void }) {
   const root = useRef<HTMLDivElement>(null);
   const refocus = useRef<string | null>(null);
@@ -45,6 +47,11 @@ export function BoardView({ db, apply, openRow }: { db: DatabaseData; apply: App
   const property = groupProperty(db);
   const keys = useStableKeys();
   const [announced, setAnnounced] = useState("");
+  useEffect(() => {
+    if (!announced) return;
+    const timer = setTimeout(() => setAnnounced(""), ANNOUNCE_CLEAR_MS);
+    return () => clearTimeout(timer);
+  }, [announced]);
   const [composing, setComposing] = useState<{ column: string | null } | null>(null);
   const [renameLane, setRenameLane] = useState<{ name: string; n: number } | null>(null);
   const helpId = useId();

@@ -787,9 +787,14 @@ function SaveIndicator({
 
   if (status === "error") {
     return (
-      <Button variant="link" size="sm" onClick={onRetry} className="h-auto shrink-0 p-0 text-xs text-destructive">
-        Couldn&apos;t save · Retry
-      </Button>
+      <>
+        <Button variant="link" size="sm" onClick={onRetry} className="h-auto shrink-0 p-0 text-xs text-destructive">
+          Couldn&apos;t save · Retry
+        </Button>
+        <span role="alert" className="sr-only">
+          Couldn&apos;t save this page.
+        </span>
+      </>
     );
   }
   const edit = status === "saved" ? mcpEdit : null;
@@ -808,7 +813,7 @@ function SaveIndicator({
 
   const words = (
     <>
-      <span aria-live="polite" className="min-w-0 max-w-[8rem] truncate sm:max-w-[14rem]">
+      <span aria-live={edit ? "polite" : undefined} className="min-w-0 max-w-[8rem] truncate sm:max-w-[14rem]">
         {text}
         {edit && summary && <span className="sr-only">: {summary}</span>}
       </span>
@@ -826,7 +831,19 @@ function SaveIndicator({
     (status === "conflict" || status === "missing") && "text-destructive"
   );
 
-  if (!edit || !changes.length) return <span className={quiet}>{words}</span>;
+  if (!edit) {
+    return (
+      <>
+        <span aria-hidden className={quiet}>
+          {words}
+        </span>
+        <span role="status" className="sr-only">
+          {status === "saved" ? "Saved" : ""}
+        </span>
+      </>
+    );
+  }
+  if (!changes.length) return <span className={quiet}>{words}</span>;
 
   const go = (at: number) => {
     handingOff.current = true;
