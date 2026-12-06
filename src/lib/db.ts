@@ -3,6 +3,7 @@ import type { JSONContent } from "@tiptap/core";
 import { cache } from "react";
 import { revalidateTag, unstable_cache } from "next/cache";
 import type { ImageType } from "./images";
+import { sanitisePatch } from "./clean-patch";
 import { snippetAround } from "./snippet";
 import type { McpBase, NoteNode, NotePage, NotePatch, SearchHit, TrashItem } from "./types";
 
@@ -114,6 +115,7 @@ export async function updatePage(
   writer: Writer,
   expectedUpdatedAt: string | null = null
 ): Promise<UpdateResult> {
+  patch = sanitisePatch(patch);
   const mcp = writer === "owner" ? null : writer;
   const hasTitle = patch.title !== undefined;
   const hasIcon = patch.icon !== undefined;
