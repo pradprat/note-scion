@@ -106,7 +106,7 @@ export function LaneTitle({
 
   return (
     <div ref={box} className="min-w-0 flex-1">
-      <h4 className="min-w-0 text-sm font-medium">
+      <div role="heading" aria-level={2} className="min-w-0 text-sm font-medium">
         <button
           type="button"
           aria-label={`Rename lane ${name}. Press Enter or F2, or double-tap`}
@@ -127,7 +127,7 @@ export function LaneTitle({
         >
           {name}
         </button>
-      </h4>
+      </div>
     </div>
   );
 }

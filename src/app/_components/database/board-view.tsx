@@ -103,7 +103,7 @@ export function BoardView({ db, apply, openRow }: { db: DatabaseData; apply: App
       (el) => el.dataset.lane === focusLane.current
     );
     if (!lane) return;
-    lane.querySelector<HTMLElement>("h4 button")?.focus({ preventScroll: true });
+    lane.querySelector<HTMLElement>("[role=heading] button")?.focus({ preventScroll: true });
     reveal(lane);
     focusLane.current = null;
   });
@@ -256,11 +256,11 @@ export function BoardView({ db, apply, openRow }: { db: DatabaseData; apply: App
             onClick={() => openRow(row.id)}
             onPointerDown={(event) => cards.start(event, row.id, name)}
             onKeyDown={(event) => stepKey(event, row)}
-            aria-label={`Open ${name}`}
             aria-describedby={cardHelpId}
             aria-keyshortcuts="Alt+Shift+ArrowUp Alt+Shift+ArrowDown Alt+Shift+ArrowLeft Alt+Shift+ArrowRight"
             className="block w-full cursor-pointer select-none rounded-md px-2.5 py-2 pr-9 text-left outline-none focus-visible:ring-2 focus-visible:ring-ring"
           >
+            <span className="sr-only">Open </span>
             {body(row)}
           </button>
           <label
@@ -331,7 +331,9 @@ export function BoardView({ db, apply, openRow }: { db: DatabaseData; apply: App
               )}
               {column.key !== null && property.type === "status" && <StatusIcon group={column.group} />}
               {column.key === null ? (
-                <h4 className="min-w-0 flex-1 truncate text-sm font-medium">{name}</h4>
+                <div role="heading" aria-level={2} className="min-w-0 flex-1 truncate text-sm font-medium">
+                  {name}
+                </div>
               ) : (
                 <LaneTitle
                   name={column.key}

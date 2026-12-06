@@ -300,12 +300,13 @@ const Sidebar = React.forwardRef<
           )}
           {...props}
         >
-          <div
+          <aside
+            aria-label="Sidebar"
             data-sidebar="sidebar"
             className="flex h-full w-full flex-col bg-sidebar transition-opacity duration-260 ease-drawer group-data-[collapsible=offcanvas]:opacity-0 group-data-[state=collapsed]:duration-180 group-data-[variant=floating]:rounded-lg group-data-[variant=floating]:border group-data-[variant=floating]:border-sidebar-border group-data-[variant=floating]:shadow"
           >
             {children}
-          </div>
+          </aside>
         </div>
       </div>
     )
