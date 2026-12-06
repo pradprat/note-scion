@@ -1,12 +1,13 @@
 "use client";
 
-import { createContext, useCallback, useContext, useEffect, useState } from "react";
+import { createContext, useCallback, useContext, useEffect, useRef, useState } from "react";
 import dynamic from "next/dynamic";
 import { usePathname } from "next/navigation";
 import { SidebarInset, SidebarProvider, useSidebar } from "@/components/ui/sidebar";
 import { onToasterWanted, toasterWanted } from "@/lib/toast";
 import { useNotes } from "./notes-provider";
 import Sidebar from "./sidebar";
+import { rememberFocus } from "./return-focus";
 import UndoToast from "./undo-toast";
 
 const LazyToaster = dynamic(() => import("./lazy-toaster"), { ssr: false });
@@ -44,7 +45,11 @@ export default function NotesShell({
     if (toasterWanted()) setToasts(true);
     return onToasterWanted(() => setToasts(true));
   }, []);
-  const showSwitcher = useCallback(() => setSwitcherOpen(true), []);
+  const opener = useRef<HTMLElement | null>(null);
+  const showSwitcher = useCallback(() => {
+    rememberFocus(opener);
+    setSwitcherOpen(true);
+  }, []);
 
   useEffect(() => {
     setModKey(/Mac|iPhone|iPad/.test(navigator.platform) ? "⌘" : "Ctrl");
@@ -56,6 +61,7 @@ export default function NotesShell({
       const mod = event.metaKey || event.ctrlKey;
       if (mod && !event.shiftKey && event.key.toLowerCase() === "k") {
         event.preventDefault();
+        if (!document.activeElement?.closest("[role=dialog]")) rememberFocus(opener);
         setSwitcherOpen((open) => !open);
       }
     };
@@ -68,7 +74,7 @@ export default function NotesShell({
       <ShellBody openSwitcher={showSwitcher} modKey={modKey}>
         {children}
       </ShellBody>
-      {switcherUsed && <QuickSwitcher open={switcherOpen} onOpenChange={setSwitcherOpen} />}
+      {switcherUsed && <QuickSwitcher open={switcherOpen} onOpenChange={setSwitcherOpen} opener={opener} />}
       <UndoToast />
       {toasts && <LazyToaster />}
     </SidebarProvider>

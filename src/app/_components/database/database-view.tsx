@@ -20,6 +20,7 @@ import {
 } from "@/lib/database-model";
 import { TextCell } from "./cells";
 import { BoardView } from "./board-view";
+import { rememberFocus } from "../return-focus";
 import { RowDialog } from "./row-dialog";
 import { TableView, type Apply } from "./table-view";
 
@@ -122,6 +123,11 @@ function BoardNameField({ value, onDone }: { value: string; onDone: (name: strin
 export default function DatabaseView({ node, editor, getPos }: ReactNodeViewProps) {
   const db = useMemo(() => normalizeDatabase(node.attrs), [node.attrs]);
   const [openRow, setOpenRow] = useState<string | null>(null);
+  const rowOpener = useRef<HTMLElement | null>(null);
+  const showRow = useCallback((rowId: string) => {
+    rememberFocus(rowOpener);
+    setOpenRow(rowId);
+  }, []);
   const [renaming, setRenaming] = useState(false);
   const id = useId();
   const wide = db.views.wide === true;
@@ -261,12 +267,12 @@ export default function DatabaseView({ node, editor, getPos }: ReactNodeViewProp
       </div>
       <div role="tabpanel" id={`${id}-panel`} aria-labelledby={`${id}-${db.views.active}`}>
         {board ? (
-          <BoardView db={db} apply={apply} openRow={setOpenRow} />
+          <BoardView db={db} apply={apply} openRow={showRow} />
         ) : (
-          <TableView db={db} apply={apply} openRow={setOpenRow} />
+          <TableView db={db} apply={apply} openRow={showRow} />
         )}
       </div>
-      <RowDialog db={db} rowId={openRow} apply={apply} onClose={closeRow} />
+      <RowDialog db={db} rowId={openRow} apply={apply} onClose={closeRow} opener={rowOpener} />
     </NodeViewWrapper>
   );
 }

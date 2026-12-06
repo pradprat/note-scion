@@ -34,15 +34,17 @@ const CommandDialog = ({
   title = "Command palette",
   description = "Search for a command to run...",
   commandProps,
+  onCloseAutoFocus,
   ...props
 }: DialogProps & {
   title?: string
   description?: string
+  onCloseAutoFocus?: (event: Event) => void
   commandProps?: React.ComponentPropsWithoutRef<typeof CommandPrimitive>
 }) => {
   return (
     <Dialog {...props}>
-      <DialogContent anchor="top" className="overflow-hidden p-0 shadow-lg">
+      <DialogContent anchor="top" className="overflow-hidden p-0 shadow-lg" onCloseAutoFocus={onCloseAutoFocus}>
         <DialogHeader className="sr-only">
           <DialogTitle>{title}</DialogTitle>
           <DialogDescription>{description}</DialogDescription>

@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
+import { returnFocus, type FocusMemory } from "./return-focus";
 import { useRouter } from "next/navigation";
 import { FileText, Plus } from "lucide-react";
 import {
@@ -23,9 +24,11 @@ const SEARCH_DELAY = 180;
 export default function QuickSwitcher({
   open,
   onOpenChange,
+  opener,
 }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
+  opener: FocusMemory;
 }) {
   const [selected, setSelected] = useState("");
   useEffect(() => {
@@ -36,6 +39,7 @@ export default function QuickSwitcher({
     <CommandDialog
       open={open}
       onOpenChange={onOpenChange}
+      onCloseAutoFocus={(event) => returnFocus(opener, event)}
       title="Go to a page"
       description="Search pages by title or text, or type a title to start a new page."
       commandProps={{ shouldFilter: false, loop: true, value: selected, onValueChange: setSelected }}
