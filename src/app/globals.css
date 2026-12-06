@@ -773,11 +773,11 @@ body {
   max-width: 26rem;
 }
 
-.notes-database[data-wide] [role="table"] > div {
+.notes-database[data-wide] [data-table-scroll] > div {
   max-width: calc(var(--db-cols, 4) * 18rem + 2.5rem);
 }
 
-.notes-database[data-wide] [role="table"][data-more-right] {
+.notes-database[data-wide] [data-table-scroll][data-more-right] {
   -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 2.5rem), transparent);
   mask-image: linear-gradient(to right, #000 calc(100% - 2.5rem), transparent);
 }
