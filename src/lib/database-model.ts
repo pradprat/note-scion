@@ -1,4 +1,5 @@
 import { parseISODate } from "./dates";
+import { capPoints, cleanCellText, cleanLabel, cleanLine, cleanRowId } from "./text-clean";
 
 export const PROPERTY_TYPES = ["title", "text", "select", "status", "date", "checkbox", "number"] as const;
 export type PropertyType = (typeof PROPERTY_TYPES)[number];
@@ -47,24 +48,9 @@ const MAX_TITLE = 200;
 
 export const boardLabel = (db: DatabaseData): string => db.views.boardName || BOARD_NAME;
 
-const UNSAFE_CHARS =
-  /[\u0000-\u001f\u007f-\u009f\u061c\u200e\u200f\u2028\u2029\u202a-\u202e\u2066-\u2069\ufeff]|[\ud800-\udbff](?![\udc00-\udfff])|(?<![\ud800-\udbff])[\udc00-\udfff]/g;
-
-const capPoints = (text: string, max: number): string => {
-  if (text.length <= max) return text;
-  const letters = Array.from(text.length > max * 2 ? text.slice(0, max * 2) : text);
-  return letters.slice(0, max).join("");
-};
+export { cleanLabel, cleanLine };
 
 export const capBoardName = (name: string): string => capPoints(name, MAX_BOARD_NAME);
-
-export function cleanLabel(value: unknown, max: number): string {
-  const text = typeof value === "string" ? value : "";
-  return capPoints(text.replace(UNSAFE_CHARS, " ").replace(/\s+/g, " ").trim(), max).trim();
-}
-
-export const cleanLine = (value: unknown, max: number): string =>
-  capPoints(typeof value === "string" ? value.replace(UNSAFE_CHARS, " ") : "", max);
 
 const cleanTitle = (value: unknown): string => cleanLine(value, MAX_TITLE);
 
@@ -82,6 +68,7 @@ export interface DatabaseData {
 
 const MAX_NAME = 120;
 const MAX_TEXT = 20_000;
+const MAX_ROW_ID = 60;
 const RESERVED = new Set(["__proto__", "constructor", "prototype"]);
 
 export const isOptionType = (type: PropertyType) => type === "select" || type === "status";
@@ -141,7 +128,8 @@ function coerce(type: PropertyType, value: unknown): CellValue | null {
     case "title":
     case "text": {
       const text = typeof value === "string" ? value : typeof value === "number" ? String(value) : "";
-      return text ? text.slice(0, MAX_TEXT) : null;
+      const clean = cleanCellText(text, MAX_TEXT);
+      return clean ? clean : null;
     }
     case "number": {
       const number = typeof value === "string" && value.trim() ? Number(value) : value;
@@ -209,7 +197,8 @@ export function normalizeDatabase(input: unknown): DatabaseData {
     const given = isObject(raw.cells) ? raw.cells : {};
     for (const property of properties) {
       const raw = stored.get(property);
-      const key = raw !== undefined && has(given, raw) ? raw : (raw === property.name || !claimed.has(property.name)) && has(given, property.name) ? property.name : null;
+      const cleanedKey = (raw === property.name || !claimed.has(property.name)) && has(given, property.name) ? property.name : null;
+      const key = cleanedKey ?? (raw !== undefined && has(given, raw) ? raw : null);
       if (key === null) continue;
       const value = coerce(property.type, given[key]);
       if (value === null) continue;
@@ -218,7 +207,7 @@ export function normalizeDatabase(input: unknown): DatabaseData {
       }
       cells[property.name] = value;
     }
-    let id = typeof raw.id === "string" && raw.id.trim() ? raw.id.trim().slice(0, 60) : newId();
+    let id = cleanRowId(raw.id, MAX_ROW_ID) || newId();
     while (ids.has(id)) id = newId();
     ids.add(id);
     rows.push({ id, cells });
