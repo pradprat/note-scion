@@ -522,13 +522,9 @@ body {
   pointer-events: none;
   color: hsl(var(--muted-foreground));
 }
-.notes-title .ProseMirror-selectednode {
-  outline: 2px solid hsl(var(--border));
-  border-radius: 4px;
-}
-
+.notes-title .ProseMirror-selectednode,
 .notes-editor .ProseMirror-selectednode {
-  outline: 2px solid hsl(var(--border));
+  outline: 2px solid hsl(var(--ring));
   border-radius: 4px;
 }
 
@@ -538,7 +534,7 @@ body {
   outline: none;
 }
 .notes-editor .ProseMirror-selectednode.node-database > .notes-database {
-  outline: 2px solid hsl(var(--border));
+  outline: 2px solid hsl(var(--ring));
   border-radius: 4px;
 }
 
