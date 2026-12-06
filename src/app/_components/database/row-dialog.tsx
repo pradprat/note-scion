@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect } from "react";
+import { returnFocus, type FocusMemory } from "../return-focus";
 import { Trash2 } from "lucide-react";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import { cellOf, deleteRow, setCell, type DatabaseData } from "@/lib/database-model";
@@ -13,11 +14,13 @@ export function RowDialog({
   rowId,
   apply,
   onClose,
+  opener,
 }: {
   db: DatabaseData;
   rowId: string | null;
   apply: Apply;
   onClose: () => void;
+  opener: FocusMemory;
 }) {
   const row = rowId ? db.rows.find((r) => r.id === rowId) : undefined;
   useEffect(() => {
@@ -29,7 +32,7 @@ export function RowDialog({
     <Dialog open={!!row} onOpenChange={(open) => !open && onClose()}>
       <DialogContent
         className="max-h-[85vh] max-w-lg overflow-y-auto"
-        onCloseAutoFocus={(event) => event.preventDefault()}
+        onCloseAutoFocus={(event) => returnFocus(opener, event)}
         onEscapeKeyDown={() => {
           const field = document.activeElement;
           if (field instanceof HTMLInputElement || field instanceof HTMLTextAreaElement) field.blur();
