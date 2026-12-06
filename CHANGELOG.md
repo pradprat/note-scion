@@ -190,6 +190,8 @@ All notable changes to note-scion are listed here. The format follows
   editor, so opening the card's dialog changed the editor's markup and the board was redrawn, closing the
   dialog at once. The announcements now live outside the editor.
 - A selected full-width database no longer leaves an empty outlined frame at the old text-column position: the selection ring now follows the database block itself.
+- One cleaner at the write boundary (`updatePage`) now covers every writer, the editor's autosave and Claude over MCP alike. Before, the property and option names were cleaned but a few things slipped past it and could stop a page from saving, because Postgres rejects NUL and lone surrogates: the text in database cells and in the page body, row ids from MCP, and page titles and icons that arrived through MCP. Cell text keeps tabs, new lines and right-to-left marks and loses only control characters; row ids, titles and icons are capped by code points, so an emoji is never split. Every database block in a write goes through the same `normalizeDatabase` as when it loads.
+- A cell stored under both an old raw property name (for example with a hidden direction mark) and its cleaned name now keeps the value under the cleaned name instead of the old one. Cells stored only under the old name still load.
 
 - A page with a long list of sub-pages no longer pushes the pages below it out of reach in the sidebar.
   Once it has more than 12 sub-pages, they scroll inside a box about 40% of the window tall, so the pages
