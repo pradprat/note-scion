@@ -22,7 +22,17 @@ export const noteExtensions = [
     },
   }),
   TaskList,
-  TaskItem.configure({ nested: true, a11y: { checkboxLabel: (node) => node.textContent || "Empty to-do" } }),
+  TaskItem.extend({
+    addNodeView() {
+      const parent = this.parent?.();
+      if (!parent) return null;
+      return (props) => {
+        const view = parent(props);
+        view.dom.querySelector("label > span")?.setAttribute("aria-hidden", "true");
+        return view;
+      };
+    },
+  }).configure({ nested: true, a11y: { checkboxLabel: (node) => node.textContent || "Empty to-do" } }),
   TableKit.configure({ table: { resizable: false, renderWrapper: true } }),
   PageLink,
   DateMention,
