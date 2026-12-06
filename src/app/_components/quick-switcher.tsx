@@ -10,7 +10,6 @@ import {
   CommandInput,
   CommandItem,
   CommandList,
-  CommandSeparator,
 } from "@/components/ui/command";
 import type { NoteNode, SearchHit } from "@/lib/types";
 import { titleText } from "@/lib/title-dates";
@@ -192,8 +191,7 @@ function SwitcherBody({
         )}
         {searching && <p className="px-4 py-2 text-xs text-muted-foreground">Searching page text…</p>}
         {nothingFound && <p className="px-4 pb-1 pt-3 text-sm text-muted-foreground">No page matches “{title}”.</p>}
-        {(titleHits.length > 0 || bodyHits.length > 0) && <CommandSeparator />}
-        <CommandGroup>
+        <CommandGroup className={titleHits.length > 0 || bodyHits.length > 0 ? "border-t" : undefined}>
           <CommandItem value="create" onSelect={() => void createPage()}>
             <span className="flex w-5 shrink-0 justify-center text-muted-foreground" aria-hidden>
               <Plus />

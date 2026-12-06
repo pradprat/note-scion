@@ -61,79 +61,74 @@ export function TableView({ db, apply, openRow }: { db: DatabaseData; apply: App
   };
 
   return (
-    <div
-      ref={root}
-      role="table"
-      aria-label={db.title || "Table"}
-      data-more-right={moreRight || undefined}
-      onScroll={measure}
-      className="overflow-x-auto"
-    >
+    <div ref={root} data-table-scroll data-more-right={moreRight || undefined} onScroll={measure} className="overflow-x-auto">
       <div style={{ minWidth: min }}>
-        <div role="row" className="grid border-b" style={{ gridTemplateColumns: template }}>
-          {db.properties.map((property) => {
+        <div role="table" aria-label={db.title || "Table"}>
+          <div role="row" className="grid border-b" style={{ gridTemplateColumns: template }}>
+            {db.properties.map((property) => {
+              return (
+                <div key={keys.keyOf(property.name)} role="columnheader" className="min-w-0">
+                  <HeaderCell property={property} apply={apply} onRenamed={keys.renamed} />
+                </div>
+              );
+            })}
+            <div role="columnheader" aria-label="Actions" className="flex items-center justify-center">
+              <AddPropertyMenu apply={apply}>
+                <button type="button" aria-label="Add a property" title="Add a property" className={ROW_BUTTON}>
+                  <Plus aria-hidden size={16} />
+                </button>
+              </AddPropertyMenu>
+            </div>
+          </div>
+
+          {db.rows.map((row) => {
+            const name = String(cellOf(row, title.name) ?? "") || "Untitled";
             return (
-              <div key={keys.keyOf(property.name)} role="columnheader" className="min-w-0">
-                <HeaderCell property={property} apply={apply} onRenamed={keys.renamed} />
+              <div
+                key={row.id}
+                role="row"
+                data-row={row.id}
+                className="group/row grid border-b transition-colors duration-120 hover:bg-muted/40"
+                style={{ gridTemplateColumns: template }}
+              >
+                {db.properties.map((property, index) => (
+                  <div key={keys.keyOf(property.name)} role="cell" className="flex min-w-0 items-center">
+                    <div className="min-w-0 flex-1">
+                      <Cell
+                        property={property}
+                        value={cellOf(row, property.name)}
+                        label={`${property.name} for ${name}`}
+                        onChange={(value) => apply((current) => setCell(current, row.id, property.name, value))}
+                      />
+                    </div>
+                    {index === 0 && (
+                      <button
+                        type="button"
+                        aria-label={`Open ${name}`}
+                        title="Open"
+                        onClick={() => openRow(row.id)}
+                        className={cn(ROW_BUTTON, REVEALED, "mr-1 shrink-0")}
+                      >
+                        <Maximize2 aria-hidden size={14} />
+                      </button>
+                    )}
+                  </div>
+                ))}
+                <div role="cell" className="flex items-center justify-center">
+                  <button
+                    type="button"
+                    aria-label={`Delete ${name}`}
+                    title="Delete row"
+                    onClick={() => apply((current) => deleteRow(current, row.id))}
+                    className={cn(ROW_BUTTON, REVEALED)}
+                  >
+                    <Trash2 aria-hidden size={14} />
+                  </button>
+                </div>
               </div>
             );
           })}
-          <div role="columnheader" aria-label="Actions" className="flex items-center justify-center">
-            <AddPropertyMenu apply={apply}>
-              <button type="button" aria-label="Add a property" title="Add a property" className={ROW_BUTTON}>
-                <Plus aria-hidden size={16} />
-              </button>
-            </AddPropertyMenu>
-          </div>
         </div>
-
-        {db.rows.map((row) => {
-          const name = String(cellOf(row, title.name) ?? "") || "Untitled";
-          return (
-            <div
-              key={row.id}
-              role="row"
-              data-row={row.id}
-              className="group/row grid border-b transition-colors duration-120 hover:bg-muted/40"
-              style={{ gridTemplateColumns: template }}
-            >
-              {db.properties.map((property, index) => (
-                <div key={keys.keyOf(property.name)} role="cell" className="flex min-w-0 items-center">
-                  <div className="min-w-0 flex-1">
-                    <Cell
-                      property={property}
-                      value={cellOf(row, property.name)}
-                      label={`${property.name} for ${name}`}
-                      onChange={(value) => apply((current) => setCell(current, row.id, property.name, value))}
-                    />
-                  </div>
-                  {index === 0 && (
-                    <button
-                      type="button"
-                      aria-label={`Open ${name}`}
-                      title="Open"
-                      onClick={() => openRow(row.id)}
-                      className={cn(ROW_BUTTON, REVEALED, "mr-1 shrink-0")}
-                    >
-                      <Maximize2 aria-hidden size={14} />
-                    </button>
-                  )}
-                </div>
-              ))}
-              <div role="cell" className="flex items-center justify-center">
-                <button
-                  type="button"
-                  aria-label={`Delete ${name}`}
-                  title="Delete row"
-                  onClick={() => apply((current) => deleteRow(current, row.id))}
-                  className={cn(ROW_BUTTON, REVEALED)}
-                >
-                  <Trash2 aria-hidden size={14} />
-                </button>
-              </div>
-            </div>
-          );
-        })}
 
         <button
           type="button"

@@ -246,6 +246,11 @@ export default function NotesSidebar() {
               </>
             )}
           </SidebarMenu>
+          {demo && (
+            <p className="px-2 pb-1 pt-2 text-xs leading-relaxed text-sidebar-foreground/80">
+              A demo: pages are saved in this browser only, never sent anywhere.
+            </p>
+          )}
         </SidebarFooter>
         <SidebarResizeHandle />
       </Sidebar>
@@ -302,9 +307,6 @@ function DemoMenu() {
           </SidebarMenuButton>
         )}
       </SidebarMenuItem>
-      <p className="px-2 pb-1 pt-2 text-xs leading-relaxed text-sidebar-foreground/80">
-        A demo: pages are saved in this browser only, never sent anywhere.
-      </p>
     </>
   );
 }

@@ -325,8 +325,6 @@ function BlockHandle({ editor }: { editor: Editor }) {
           ref={gripRef}
           className="notes-drag-handle"
           title="Drag to move, click to turn into"
-          aria-haspopup="listbox"
-          aria-expanded={menu !== null}
           onMouseEnter={() => {
             showOutline();
             void loadTurnIntoMenu().catch(() => {});

@@ -188,6 +188,9 @@ All notable changes to note-scion are listed here. The format follows
 
 - Closing the search dialog or a database row dialog with Esc now puts keyboard focus back on the control that
   opened it, instead of dropping it to the top of the page.
+- Screen readers now read the database table and the search results correctly: the "New row" button no longer sits inside
+  the table, the search list no longer holds a separator between its groups, the block drag handle no longer claims a
+  menu it cannot open from the keyboard, and the demo note in the sidebar footer is no longer inside the menu list.
 - The ring around a selected block (paragraph, table, database, board, image and the title) is now easy to see: it uses the focus-ring colour (about 5.2:1 on the light page and 3.8:1 on the dark page, where the old ring was 1.4:1 and 1.5:1) instead of the faint border colour, which meets the 3:1 contrast WCAG 1.4.11 asks for. Ordinary borders are unchanged.
 - Clicking or tapping a board card opens it again. The board's screen reader announcements sat inside the
   editor, so opening the card's dialog changed the editor's markup and the board was redrawn, closing the
