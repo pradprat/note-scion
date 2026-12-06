@@ -164,26 +164,28 @@ body {
 .notes-editor ul[data-type="taskList"] li > label input {
   appearance: none;
   display: block;
-  width: 1rem;
-  height: 1rem;
-  margin: 0;
-  border: 1.5px solid hsl(var(--muted-foreground));
-  border-radius: 3px;
+  width: 1.5rem;
+  height: 1.5rem;
+  margin: -0.25rem;
+  border: 0.25rem solid transparent;
+  border-radius: 7px;
   background: hsl(var(--background)) center / 100% 100% no-repeat;
+  background-clip: padding-box;
+  box-shadow: inset 0 0 0 1.5px hsl(var(--muted-foreground));
   cursor: pointer;
-  transition: background-color 120ms ease-out, border-color 120ms ease-out;
+  transition: background-color 120ms ease-out, box-shadow 120ms ease-out;
 }
 .notes-editor ul[data-type="taskList"] li > label input:hover {
-  border-color: hsl(var(--foreground));
+  box-shadow: inset 0 0 0 1.5px hsl(var(--foreground));
 }
 .notes-editor ul[data-type="taskList"] li > label input:checked {
-  border-color: hsl(var(--foreground));
+  box-shadow: inset 0 0 0 1.5px hsl(var(--foreground));
   background-color: hsl(var(--foreground));
   background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M4 8.2l2.6 2.6L12 5.4' fill='none' stroke='%23FFFFFF' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
 }
 .notes-editor ul[data-type="taskList"] li > label input:focus-visible {
   outline: 2px solid hsl(var(--ring));
-  outline-offset: 2px;
+  outline-offset: -2px;
 }
 @media (prefers-color-scheme: dark) {
   .notes-editor ul[data-type="taskList"] li > label input:checked {
@@ -203,8 +205,8 @@ body {
     margin-top: 0.25em;
   }
   .notes-editor ul[data-type="taskList"] li > label input {
-    width: 1.25rem;
-    height: 1.25rem;
+    width: 1.75rem;
+    height: 1.75rem;
   }
   .notes-editor ul[data-type="taskList"] li > label::after {
     content: "";
