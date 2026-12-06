@@ -174,7 +174,7 @@ export default function NotesSidebar() {
     <DragProvider>
       <Sidebar inert={folded ? true : undefined}>
         <SidebarHeader className="h-12 flex-row items-center gap-1 py-0 pl-4 pr-2">
-          <Link href={href("/")} prefetch={false} className="mr-auto flex items-center gap-2 text-sm font-semibold tracking-tight">
+          <Link href={href("/")} prefetch={false} className="mr-auto flex min-h-6 items-center gap-2 text-sm font-semibold tracking-tight">
             {demo ? "note-scion" : "Notes"}
             {demo && (
               <span className="rounded border border-sidebar-border px-1.5 text-xs font-medium leading-5 text-sidebar-foreground/70">
