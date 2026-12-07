@@ -134,3 +134,15 @@ describe("movePage", () => {
     expect(parentOf(p.a)).toBe(p.trashed);
   });
 });
+
+describe("movePage with other spellings of the same id", () => {
+  test("moving a page into itself is refused for hyphenless, braces and upper-case forms, as page or as parent", async () => {
+    const p = await pages();
+    const spellings = (id: string) => [id.replace(/-/g, ""), `{${id}}`, id.replace(/-/g, "").toUpperCase(), id.toUpperCase()];
+    for (const form of spellings(p.a)) {
+      expect(await fails(() => movePage(p.a, form))).toBeInstanceOf(MoveError);
+      expect(await fails(() => movePage(form, p.a))).toBeInstanceOf(Error);
+      expect(parentOf(p.a)).toBe(p.r);
+    }
+  });
+});
