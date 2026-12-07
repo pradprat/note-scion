@@ -104,6 +104,8 @@ All notable changes to note-scion are listed here. The format follows
   `delete_page` and `start_image_upload` read only its title, and `add_image` loads the page once instead of twice.
   The replies and errors are unchanged. For a 2,000-block page (about 278 KB) that is 0 bytes instead of 278 KB per
   check, and `add_image` goes from 4 database statements and 556 KB to 3 statements and 278 KB.
+- Saving a page title or icon no longer makes the server re-read and re-send the whole open page. The save is one
+  database statement; the cached page tree is still refreshed, just after the response. No change to what you see.
 - The + on a board lane no longer opens the full card dialog with an untitled card; it opens the inline
   name field instead.
 - The checkbox cells in a database, the Full width toggle and the property menu's Delete and Keep buttons now use
