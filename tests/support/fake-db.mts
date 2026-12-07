@@ -166,6 +166,13 @@ function createFakeDb(): FakeDb {
       },
     ],
     [
+      /^select id, parent_id, title, icon, position from notes_pages where id = \$1 and deleted_at is null$/,
+      ([id]) => {
+        const row = liveById(id);
+        return row ? [node(row)] : [];
+      },
+    ],
+    [
       /^insert into notes_pages \(parent_id, position\) select/,
       ([parentId]) => {
         const parent = (parentId as string | null) ?? null;

@@ -15,6 +15,7 @@ import {
   loadPage,
   MoveError,
   movePage,
+  pageHead,
   saveImageUpload,
   searchPages,
   trashPage,
@@ -186,7 +187,7 @@ function buildServer(origin: string, writer: Writer): McpServer {
     },
     async ({ title, markdown, icon, parentId }) => {
       const parent = parentId ?? null;
-      if (parent && !(await getPage(parent))) return fail(`No parent page with id ${parent}.`);
+      if (parent && !(await pageHead(parent))) return fail(`No parent page with id ${parent}.`);
       const node = await createPage(parent);
       const patch: NotePatch = { title };
       if (icon) patch.icon = icon;
@@ -306,7 +307,7 @@ function buildServer(origin: string, writer: Writer): McpServer {
       }),
     },
     async ({ id, alt }) => {
-      const page = await getPage(id);
+      const page = await pageHead(id);
       if (!page) return fail(`No page with id ${id}.`);
       const token = randomToken();
       await saveImageUpload(hashToken(token), id, (alt ?? "").trim(), writer === "owner" ? null : writer.mcpClient);
@@ -334,8 +335,8 @@ function buildServer(origin: string, writer: Writer): McpServer {
     },
     async ({ id, parentId }) => {
       const parent = parentId ?? null;
-      if (!(await getPage(id))) return fail(`No page with id ${id}.`);
-      if (parent && !(await getPage(parent))) return fail(`No parent page with id ${parent}.`);
+      if (!(await pageHead(id))) return fail(`No page with id ${id}.`);
+      if (parent && !(await pageHead(parent))) return fail(`No parent page with id ${parent}.`);
       try {
         await movePage(id, parent);
       } catch (error) {
@@ -356,7 +357,7 @@ function buildServer(origin: string, writer: Writer): McpServer {
       annotations: { destructiveHint: true },
     },
     async ({ id }) => {
-      const page = await getPage(id);
+      const page = await pageHead(id);
       if (!page) return fail(`No page with id ${id}.`);
       const count = await trashPage(id);
       const extra = count > 1 ? ` and ${count - 1} sub-page(s)` : "";

@@ -85,6 +85,14 @@ export async function loadPage(id: string): Promise<NotePage | null> {
   };
 }
 
+export async function pageHead(id: string): Promise<NoteNode | null> {
+  if (!isPageId(id)) return null;
+  const rows = await sql()`
+    select id, parent_id, title, icon, position
+    from notes_pages where id = ${id} and deleted_at is null`;
+  return rows[0] ? toNode(rows[0]) : null;
+}
+
 export type Writer = "owner" | { mcpClient: string | null };
 
 export class PageNotFoundError extends Error {}
