@@ -47,6 +47,8 @@ export interface FakeDb {
 
 type Params = unknown[];
 
+const uuidKey = (value: unknown) => (typeof value === "string" ? value.toLowerCase().replace(/[{}-]/g, "") : value);
+
 let installed: FakeDb | null = null;
 
 export function installFakeDb(): FakeDb {
@@ -241,11 +243,16 @@ function createFakeDb(): FakeDb {
     ],
     [
       /^update notes_pages set parent_id = \$1::uuid, position = coalesce\(/,
-      ([parentId, position, , , id, guardParent, guardId]) => {
+      ([parentId, position, , , id, guardParent, guardId, guarded, , , , target]) => {
         const row = liveById(id);
-        if (guardParent === guardId) return [];
+        if (uuidKey(guardParent) === uuidKey(guardId)) return [];
         if (!row) return [];
         const parent = (parentId as string | null) ?? null;
+        if (guarded && parent !== null) {
+          const below = subtree(id as string, () => true);
+          below.delete(id as string);
+          if (!liveById(target) || below.has(target as string)) return [];
+        }
         row.position = (position as number | null) ?? maxPosition(parent, id) + 1;
         row.parent_id = parent;
         row.updated_at = now();

@@ -198,25 +198,8 @@ export async function searchPages(query: string, limit = 20): Promise<SearchHit[
 
 export class MoveError extends Error {}
 
-export async function movePage(id: string, parentId: string | null, position?: number): Promise<void> {
-  id = id.toLowerCase();
-  if (parentId) parentId = parentId.toLowerCase();
-  if (parentId === id) throw new MoveError("A page can't be moved inside itself");
-  if (position !== undefined && !Number.isFinite(position)) throw new MoveError("Invalid position");
-  if (parentId) {
-    const rows = await sql()`
-      with recursive descendants as (
-        select id from notes_pages where parent_id = ${id}
-        union
-        select p.id from notes_pages p join descendants d on p.parent_id = d.id
-      )
-      select
-        exists (select 1 from descendants where id = ${parentId}) as cycle,
-        exists (select 1 from notes_pages where id = ${parentId} and deleted_at is null) as live`;
-    if (!rows[0]?.live) throw new MoveError("The target page doesn't exist or is in the trash");
-    if (rows[0]?.cycle) throw new MoveError("A page can't be moved inside its own sub-page");
-  }
-  const rows = await sql()`
+async function moveUpdate(id: string, parentId: string | null, position: number | undefined, guarded: boolean) {
+  return sql()`
     update notes_pages set
       parent_id = ${parentId}::uuid,
       position = coalesce(
@@ -226,8 +209,47 @@ export async function movePage(id: string, parentId: string | null, position?: n
       ),
       updated_at = now()
     where id = ${id} and deleted_at is null and ${parentId}::uuid is distinct from ${id}::uuid
+      and (
+        not ${guarded}::boolean
+        or ${parentId}::uuid is null
+        or (
+          exists (select 1 from notes_pages where id = ${parentId}::uuid and deleted_at is null)
+          and not exists (
+            with recursive descendants as (
+              select id from notes_pages where parent_id = ${id}
+              union
+              select p.id from notes_pages p join descendants d on p.parent_id = d.id
+            )
+            select 1 from descendants where id = ${parentId}::uuid
+          )
+        )
+      )
     returning id`;
-  if (!rows[0]) throw new MoveError("That page doesn't exist or is in the trash");
+}
+
+export async function movePage(id: string, parentId: string | null, position?: number): Promise<void> {
+  id = id.toLowerCase();
+  if (parentId) parentId = parentId.toLowerCase();
+  if (parentId === id) throw new MoveError("A page can't be moved inside itself");
+  if (position !== undefined && !Number.isFinite(position)) throw new MoveError("Invalid position");
+  let rows = await moveUpdate(id, parentId, position, true);
+  if (!rows[0]) {
+    if (parentId) {
+      const checks = await sql()`
+        with recursive descendants as (
+          select id from notes_pages where parent_id = ${id}
+          union
+          select p.id from notes_pages p join descendants d on p.parent_id = d.id
+        )
+        select
+          exists (select 1 from descendants where id = ${parentId}) as cycle,
+          exists (select 1 from notes_pages where id = ${parentId} and deleted_at is null) as live`;
+      if (!checks[0]?.live) throw new MoveError("The target page doesn't exist or is in the trash");
+      if (checks[0]?.cycle) throw new MoveError("A page can't be moved inside its own sub-page");
+      rows = await moveUpdate(id, parentId, position, false);
+    }
+    if (!rows[0]) throw new MoveError("That page doesn't exist or is in the trash");
+  }
   invalidateTree();
 }
 

@@ -107,6 +107,8 @@ All notable changes to note-scion are listed here. The format follows
 - Saving a page title or icon no longer makes the server re-read and re-send the whole open page. The save is one
   database statement; the cached page tree is still refreshed, just after the response, and it also expires by
   itself after five minutes in case that refresh is ever lost. No change to what you see.
+- Moving a page (sidebar drag, keyboard move, MCP move_page) is now one database statement instead of two when the
+  move is allowed. A refused move gives the same messages as before.
 - The + on a board lane no longer opens the full card dialog with an untitled card; it opens the inline
   name field instead.
 - The checkbox cells in a database, the Full width toggle and the property menu's Delete and Keep buttons now use
