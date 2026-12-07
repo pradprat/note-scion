@@ -2,6 +2,7 @@ import { neon, type NeonQueryFunction } from "@neondatabase/serverless";
 import type { JSONContent } from "@tiptap/core";
 import { cache } from "react";
 import { revalidateTag, unstable_cache } from "next/cache";
+import { after } from "next/server";
 import type { ImageType } from "./images";
 import { sanitisePatch } from "./clean-patch";
 import { snippetAround } from "./snippet";
@@ -46,6 +47,14 @@ function invalidateTree() {
   revalidateTag(TREE_TAG);
 }
 
+function invalidateAfterResponse() {
+  try {
+    after(invalidateTree);
+  } catch {
+    invalidateTree();
+  }
+}
+
 async function loadTree(): Promise<NoteNode[]> {
   const rows = await sql()`
     select id, parent_id, title, icon, position
@@ -55,7 +64,7 @@ async function loadTree(): Promise<NoteNode[]> {
   return rows.map(toNode);
 }
 
-export const getTree = unstable_cache(loadTree, ["notes-tree"], { tags: [TREE_TAG] });
+export const getTree = unstable_cache(loadTree, ["notes-tree"], { tags: [TREE_TAG], revalidate: 300 });
 
 export async function getFirstRootPageId(): Promise<string | null> {
   const first = (await getTree()).find((node) => node.parentId === null);
@@ -151,7 +160,10 @@ export async function updatePage(
            or date_trunc('milliseconds', updated_at) = ${expectedUpdatedAt}::timestamptz)
     returning updated_at`;
   if (rows[0]) {
-    if (hasTitle || hasIcon) invalidateTree();
+    if (hasTitle || hasIcon) {
+      if (mcp) invalidateTree();
+      else invalidateAfterResponse();
+    }
     return { status: "saved", updatedAt: iso(rows[0].updated_at) };
   }
   const exists = await sql()`select 1 from notes_pages where id = ${id} and deleted_at is null`;
