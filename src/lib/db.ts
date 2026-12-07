@@ -64,7 +64,7 @@ async function loadTree(): Promise<NoteNode[]> {
   return rows.map(toNode);
 }
 
-export const getTree = unstable_cache(loadTree, ["notes-tree"], { tags: [TREE_TAG] });
+export const getTree = unstable_cache(loadTree, ["notes-tree"], { tags: [TREE_TAG], revalidate: 300 });
 
 export async function getFirstRootPageId(): Promise<string | null> {
   const first = (await getTree()).find((node) => node.parentId === null);
