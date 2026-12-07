@@ -113,6 +113,9 @@ All notable changes to note-scion are listed here. The format follows
   the bold/italic/link bubble and the table bar) now load in a second file right after the editor is ready, instead
   of before it. They look and behave the same. First Load of a page goes from 359 kB to 345 kB, and on a slow
   connection the editor is ready about 70 to 90 ms sooner.
+- Opening Trash is much faster on a large workspace: the clean-up of images no page uses now makes one pass over
+  the pages instead of one pass per image (2.1 s to 0.07 s with 1,520 pages and 80 images in a local test). The
+  rule is unchanged: an image is kept if any page, including one in the trash, names it, or if it is under a day old.
 - The + on a board lane no longer opens the full card dialog with an untitled card; it opens the inline
   name field instead.
 - The checkbox cells in a database, the Full width toggle and the property menu's Delete and Keep buttons now use

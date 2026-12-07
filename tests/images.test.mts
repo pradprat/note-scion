@@ -130,6 +130,62 @@ describe("purgeOrphanImages", () => {
     expect(db.images.map((row) => row.id).sort()).toEqual([used, fresh].sort());
     expect(db.images.some((row) => row.id === unused)).toBe(false);
   });
+
+  const page = (content: unknown, deleted = false) => ({
+    id: crypto.randomUUID(), parent_id: null, title: "p", icon: null, position: 1, content,
+    created_at: new Date(), updated_at: new Date(), deleted_at: deleted ? new Date() : null,
+    mcp_editor: null, mcp_edited_at: null, mcp_base: null,
+  });
+  const image = (id: string, old = true) => ({ id, mime: "image/png", data: "", byte_size: 0, old });
+  const ref = (id: string) => ({ type: "noteImage", attrs: { src: `/api/images/${id}` } });
+  const oldRule = (images: { id: string; old: boolean }[], pages: { content: unknown }[]) =>
+    images.filter((row) => !row.old || pages.some((p) => JSON.stringify(p.content ?? null).includes(row.id))).map((row) => row.id).sort();
+
+  test("deletes exactly the set the previous substring rule deleted, on a tricky fixture", async () => {
+    const A = "0a1b2c3d-0000-4000-8000-123456789abc";
+    const B = "0a1b2c3d-0000-4000-8000-123456789abd";
+    const C = "0a1b2c3d-0000-4000-8000-123456789ab0";
+    const D = "1a1b2c3d-0000-4000-8000-123456789abc";
+    const NESTED = "2b2b2b2b-1111-4111-8111-222222222222";
+    const TRASHED = "3c3c3c3c-2222-4222-8222-333333333333";
+    const GLUED = "4d4d4d4d-3333-4333-8333-444444444444";
+    const IN_ALT = "5e5e5e5e-4444-4444-8444-555555555555";
+    const ORPHAN = "6f6f6f6f-5555-4555-8555-666666666666";
+    const FRESH_ORPHAN = "7a7a7a7a-6666-4666-8666-777777777777";
+    db.images.push(
+      image(A), image(B), image(C), image(D), image(NESTED), image(TRASHED), image(GLUED), image(IN_ALT), image(ORPHAN),
+      image(FRESH_ORPHAN, false)
+    );
+    db.pages.push(
+      page({ type: "doc", content: [{ type: "paragraph" }, ref(A)] }),
+      page({ type: "doc", content: [{ type: "toggle", content: [{ type: "bulletList", content: [{ type: "listItem", content: [ref(NESTED)] }] }] }] }),
+      page({ type: "doc", content: [ref(TRASHED)] }, true),
+      page({ type: "doc", content: [{ type: "paragraph", content: [{ type: "text", text: `x${GLUED}f and ${B.slice(0, 35)} cut short` }] }] }),
+      page({ type: "doc", content: [{ type: "noteImage", attrs: { src: "/other.png", alt: `see ${IN_ALT}` } }] }),
+      page(null)
+    );
+    const expected = oldRule(db.images, db.pages);
+    await purgeOrphanImages();
+    expect(db.images.map((row) => row.id).sort()).toEqual(expected);
+    expect(expected).toEqual([A, NESTED, TRASHED, GLUED, IN_ALT, FRESH_ORPHAN].sort());
+    expect(db.images.some((row) => [B, C, D, ORPHAN].includes(row.id))).toBe(false);
+  });
+
+  test("with no pages at all, every old image is cleared and a fresh one is kept", async () => {
+    const OLD = "8b8b8b8b-7777-4777-8777-888888888888";
+    const FRESH = "9c9c9c9c-8888-4888-8888-999999999999";
+    db.images.push(image(OLD), image(FRESH, false));
+    expect(oldRule(db.images, db.pages)).toEqual([FRESH]);
+    await purgeOrphanImages();
+    expect(db.images.map((row) => row.id)).toEqual([FRESH]);
+  });
+
+  test("one statement per purge", async () => {
+    db.images.push(image("0a1b2c3d-0000-4000-8000-000000000001"));
+    const before = db.queries.length;
+    await purgeOrphanImages();
+    expect(db.queries.slice(before)).toHaveLength(1);
+  });
 });
 
 describe("MCP image tools", () => {

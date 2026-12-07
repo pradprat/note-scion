@@ -348,7 +348,12 @@ export async function purgeOrphanImages(): Promise<void> {
   await sql()`
     delete from notes_images i
     where i.created_at < now() - interval '1 day'
-      and not exists (select 1 from notes_pages p where p.content::text like '%' || i.id::text || '%')`;
+      and i.id not in (
+        select (m)[1]::uuid
+        from notes_pages p,
+             regexp_matches(p.content::text,
+               '([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})', 'g') m
+      )`;
 }
 
 export async function listTrash(): Promise<TrashItem[]> {

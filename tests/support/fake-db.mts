@@ -281,11 +281,14 @@ function createFakeDb(): FakeDb {
       ([id]) => db.images.filter((row) => row.id === id).map(({ mime, data }) => ({ mime, data })),
     ],
     [
-      /^delete from notes_images i where i\.created_at < now\(\) - interval '1 day' and not exists/,
+      /^delete from notes_images i where i\.created_at < now\(\) - interval '1 day' and i\.id not in \( select \(m\)\[1\]::uuid from notes_pages p, regexp_matches\(p\.content::text, '\(\[0-9a-f\]\{8\}-\[0-9a-f\]\{4\}-\[0-9a-f\]\{4\}-\[0-9a-f\]\{4\}-\[0-9a-f\]\{12\}\)', 'g'\) m \)$/,
       () => {
-        const kept = db.images.filter(
-          (row) => !row.old || db.pages.some((page) => JSON.stringify(page.content ?? null).includes(row.id))
-        );
+        const referenced = new Set<string>();
+        for (const page of db.pages) {
+          const text = page.content == null ? "" : JSON.stringify(page.content);
+          for (const match of text.matchAll(/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/g)) referenced.add(match[0]);
+        }
+        const kept = db.images.filter((row) => !row.old || referenced.has(row.id));
         db.images.length = 0;
         db.images.push(...kept);
         return [];
