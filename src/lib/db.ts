@@ -346,9 +346,10 @@ export async function claimImageUpload(
 
 export async function purgeOrphanImages(): Promise<void> {
   await sql()`
+    with t as materialized (select content::text as s from notes_pages)
     delete from notes_images i
     where i.created_at < now() - interval '1 day'
-      and not exists (select 1 from notes_pages p where p.content::text like '%' || i.id::text || '%')`;
+      and not exists (select 1 from t where strpos(t.s, i.id::text) > 0)`;
 }
 
 export async function listTrash(): Promise<TrashItem[]> {
