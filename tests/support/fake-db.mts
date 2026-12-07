@@ -281,14 +281,14 @@ function createFakeDb(): FakeDb {
       ([id]) => db.images.filter((row) => row.id === id).map(({ mime, data }) => ({ mime, data })),
     ],
     [
-      /^delete from notes_images i where i\.created_at < now\(\) - interval '1 day' and i\.id not in \( select \(m\)\[1\]::uuid from notes_pages p, regexp_matches\(p\.content::text, '\(\[0-9a-f\]\{8\}-\[0-9a-f\]\{4\}-\[0-9a-f\]\{4\}-\[0-9a-f\]\{4\}-\[0-9a-f\]\{12\}\)', 'g'\) m \)$/,
+      /^delete from notes_images i where i\.created_at < now\(\) - interval '1 day' and not exists \( select 1 from \( select distinct \(m\)\[1\] as run from notes_pages p, regexp_matches\(p\.content::text, '\(\[0-9a-f-\]\{36,\}\)', 'g'\) m \) r where strpos\(r\.run, i\.id::text\) > 0 \)$/,
       () => {
-        const referenced = new Set<string>();
+        const runs: string[] = [];
         for (const page of db.pages) {
           const text = page.content == null ? "" : JSON.stringify(page.content);
-          for (const match of text.matchAll(/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/g)) referenced.add(match[0]);
+          runs.push(...(text.match(/[0-9a-f-]{36,}/g) ?? []));
         }
-        const kept = db.images.filter((row) => !row.old || referenced.has(row.id));
+        const kept = db.images.filter((row) => !row.old || runs.some((run) => run.includes(row.id)));
         db.images.length = 0;
         db.images.push(...kept);
         return [];

@@ -171,6 +171,35 @@ describe("purgeOrphanImages", () => {
     expect(db.images.some((row) => [B, C, D, ORPHAN].includes(row.id))).toBe(false);
   });
 
+  test("an id glued to other hex and dashes in page text is still found, as the previous rule found it", async () => {
+    const prefix = "11111111-2222-3333-4444-";
+    const ids = [
+      "a1a1a1a1-0000-4000-8000-000000000001",
+      "a1a1a1a1-0000-4000-8000-000000000002",
+      "a1a1a1a1-0000-4000-8000-000000000003",
+      "a1a1a1a1-0000-4000-8000-000000000004",
+      "a1a1a1a1-0000-4000-8000-000000000005",
+      "a1a1a1a1-0000-4000-8000-000000000006",
+      "a1a1a1a1-0000-4000-8000-000000000007",
+    ];
+    const orphan = "a1a1a1a1-0000-4000-8000-0000000000ff";
+    const texts = [
+      `${prefix}5555${ids[0]}`,
+      `${prefix}555${ids[1]}`,
+      `${prefix}55555${ids[2]}`,
+      `${prefix}555555555555${ids[3]}`,
+      `${crypto.randomUUID()}abcd${ids[4]}`,
+      `abcdef-1234-${ids[5]}-abcdef-1234`,
+      `${ids[6]}${crypto.randomUUID()}`,
+    ];
+    db.images.push(...ids.map((id) => image(id)), image(orphan));
+    db.pages.push(...texts.map((t) => page({ type: "doc", content: [{ type: "paragraph", content: [{ type: "text", text: t }] }] })));
+    const expected = oldRule(db.images, db.pages);
+    expect(expected).toEqual([...ids].sort());
+    await purgeOrphanImages();
+    expect(db.images.map((row) => row.id).sort()).toEqual(expected);
+  });
+
   test("with no pages at all, every old image is cleared and a fresh one is kept", async () => {
     const OLD = "8b8b8b8b-7777-4777-8777-888888888888";
     const FRESH = "9c9c9c9c-8888-4888-8888-999999999999";
