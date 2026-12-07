@@ -187,13 +187,15 @@ export async function searchPages(query: string, limit = 20): Promise<SearchHit[
 export class MoveError extends Error {}
 
 export async function movePage(id: string, parentId: string | null, position?: number): Promise<void> {
+  id = id.toLowerCase();
+  if (parentId) parentId = parentId.toLowerCase();
   if (parentId === id) throw new MoveError("A page can't be moved inside itself");
   if (position !== undefined && !Number.isFinite(position)) throw new MoveError("Invalid position");
   if (parentId) {
     const rows = await sql()`
       with recursive descendants as (
         select id from notes_pages where parent_id = ${id}
-        union all
+        union
         select p.id from notes_pages p join descendants d on p.parent_id = d.id
       )
       select
@@ -211,7 +213,7 @@ export async function movePage(id: string, parentId: string | null, position?: n
          where parent_id is not distinct from ${parentId}::uuid and id <> ${id} and deleted_at is null)
       ),
       updated_at = now()
-    where id = ${id} and deleted_at is null
+    where id = ${id} and deleted_at is null and ${parentId}::uuid is distinct from ${id}::uuid
     returning id`;
   if (!rows[0]) throw new MoveError("That page doesn't exist or is in the trash");
   invalidateTree();
@@ -221,7 +223,7 @@ export async function trashPage(id: string): Promise<number> {
   const rows = await sql()`
     with recursive subtree as (
       select id from notes_pages where id = ${id} and deleted_at is null
-      union all
+      union
       select p.id from notes_pages p join subtree s on p.parent_id = s.id where p.deleted_at is null
     )
     update notes_pages set deleted_at = now()
@@ -238,7 +240,7 @@ export async function restorePage(id: string): Promise<NoteNode | null> {
     ),
     subtree as (
       select id, deleted_at from target
-      union all
+      union
       select p.id, p.deleted_at from notes_pages p join subtree s
         on p.parent_id = s.id and p.deleted_at = s.deleted_at
     )
@@ -327,7 +329,7 @@ export async function listTrash(): Promise<TrashItem[]> {
     ),
     sub as (
       select r.id as root_id, r.id, r.deleted_at from roots r
-      union all
+      union
       select s.root_id, c.id, c.deleted_at from notes_pages c
         join sub s on c.parent_id = s.id and c.deleted_at = s.deleted_at
     )

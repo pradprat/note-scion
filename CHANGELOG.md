@@ -190,6 +190,9 @@ All notable changes to note-scion are listed here. The format follows
 
 ### Fixed
 
+- A page can no longer be moved into itself by writing its id in capital letters (Claude's `move_page` accepted
+  that). Page ids are now compared without regard to case when moving, a page is never its own parent, and the
+  queries that walk a page's sub-pages stop on a loop instead of running forever.
 - Closing the search dialog or a database row dialog with Esc now puts keyboard focus back on the control that
   opened it, instead of dropping it to the top of the page.
 - Screen readers now read the database table and the search results correctly: the "New row" button no longer sits inside

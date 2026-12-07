@@ -238,8 +238,9 @@ function createFakeDb(): FakeDb {
     ],
     [
       /^update notes_pages set parent_id = \$1::uuid, position = coalesce\(/,
-      ([parentId, position, , , id]) => {
+      ([parentId, position, , , id, guardParent, guardId]) => {
         const row = liveById(id);
+        if (guardParent === guardId) return [];
         if (!row) return [];
         const parent = (parentId as string | null) ?? null;
         row.position = (position as number | null) ?? maxPosition(parent, id) + 1;
