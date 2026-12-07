@@ -109,6 +109,10 @@ All notable changes to note-scion are listed here. The format follows
   itself after five minutes in case that refresh is ever lost. No change to what you see.
 - Moving a page (sidebar drag, keyboard move, MCP move_page) is now one database statement instead of two when the
   move is allowed. A refused move gives the same messages as before.
+- Pages open with about 14 kB (gzip) less JavaScript: the floating tools around the editor (the grip beside a block,
+  the bold/italic/link bubble and the table bar) now load in a second file right after the editor is ready, instead
+  of before it. They look and behave the same. First Load of a page goes from 359 kB to 345 kB, and on a slow
+  connection the editor is ready about 70 to 90 ms sooner.
 - The + on a board lane no longer opens the full card dialog with an untitled card; it opens the inline
   name field instead.
 - The checkbox cells in a database, the Full width toggle and the property menu's Delete and Keep buttons now use
