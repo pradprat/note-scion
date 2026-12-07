@@ -108,7 +108,7 @@ describe("movePage", () => {
     expect(db.queries.length).toBe(2);
   });
 
-  test("a concurrent move that makes the target a child is caught, no cycle is stored", async () => {
+  test("when the target became a child before the update, the move is refused and no cycle is stored", async () => {
     const p = await pages();
     let armed = true;
     db.beforeStatement = async () => {
