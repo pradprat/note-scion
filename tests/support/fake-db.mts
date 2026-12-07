@@ -39,6 +39,7 @@ export interface FakeDb {
   accessTokens: Map<string, { resource: string | null; clientName: string | null }>;
   queries: string[];
   revalidated: string[];
+  afterQueue: (() => unknown)[] | null;
   beforeStatement: ((statement: string) => void | Promise<void>) | null;
   page(id: string): FakeRow | undefined;
   reset(): void;
@@ -66,6 +67,7 @@ function createFakeDb(): FakeDb {
     accessTokens: new Map(),
     queries: [],
     revalidated: [],
+    afterQueue: null,
     beforeStatement: null,
     page: (id) => db.pages.find((row) => row.id === id),
     reset() {
@@ -76,6 +78,7 @@ function createFakeDb(): FakeDb {
       db.accessTokens.clear();
       db.queries.length = 0;
       db.revalidated.length = 0;
+      db.afterQueue = null;
       tick = 0;
     },
   };
@@ -342,6 +345,15 @@ function createFakeDb(): FakeDb {
     unstable_cache: <T extends (...args: never[]) => unknown>(fn: T) => fn,
     revalidateTag: (tag: string) => {
       db.revalidated.push(tag);
+    },
+  }));
+
+  const realServer = require("next/server");
+  mock.module("next/server", () => ({
+    ...realServer,
+    after: (callback: () => unknown) => {
+      if (!db.afterQueue) throw new Error("after was called outside a request scope");
+      db.afterQueue.push(callback);
     },
   }));
 
