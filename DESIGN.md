@@ -523,7 +523,9 @@ The page is the product, and its details are the system's distinctive work.
   hairlines. On touch screens the ⋯ and + are 32px wide and 40px tall so a phone-width
   lane keeps room for its name. Deleting says how many cards moved and offers Undo in a toast. An empty lane
   holds a 64px space with "No cards" in 12px muted text, which the drop slot replaces
-  while a card is over it. The lane's + opens a name field at the bottom of the lane,
+  while a card is over it. An empty lane rests folded as a 44px strip, 256px tall, with its icon,
+  name (set vertically), count and + stacked, so the lanes with cards stay in view; it opens to full
+  width while a card is over it, while a card is being added and while its name is edited. The lane's + opens a name field at the bottom of the lane,
   shaped like a card with a 2px focus ring and "Type a name…" in muted text.
 - **Picture:** its own block in a 6px-radius frame, never wider than the column. While it
   loads, the frame is Frost Paper with a slow 1.4s pulse (none with reduced motion). A

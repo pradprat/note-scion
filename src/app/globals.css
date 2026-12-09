@@ -775,6 +775,38 @@ body {
   max-width: 26rem;
 }
 
+/* An empty lane folds into a slim strip so the lanes with cards stay in view. It opens again while a card
+   is held over it, while a card is being added to it, and while its name is being edited. */
+.notes-board > section[data-empty]:not([data-over]):not(:has(input, textarea)),
+.notes-database[data-wide] .notes-board > section[data-empty]:not([data-over]):not(:has(input, textarea)) {
+  width: 2.75rem;
+  min-width: 2.75rem;
+  flex: 0 0 2.75rem;
+  min-height: 16rem;
+  padding: 0.25rem 0;
+}
+.notes-board > section[data-empty]:not([data-over]):not(:has(input, textarea)) > header {
+  flex-direction: column;
+  gap: 0.25rem;
+  margin: 0;
+  padding: 0;
+}
+.notes-board > section[data-empty]:not([data-over]):not(:has(input, textarea)) > header > * {
+  margin: 0;
+}
+.notes-board > section[data-empty]:not([data-over]):not(:has(input, textarea)) [data-lane-title] {
+  flex: none;
+  writing-mode: vertical-rl;
+  max-height: 9rem;
+}
+.notes-board > section[data-empty]:not([data-over]):not(:has(input, textarea)) [data-lane-title] button {
+  padding: 0.25rem 0;
+  text-align: start;
+}
+.notes-board > section[data-empty]:not([data-over]):not(:has(input, textarea)) [data-empty-note] {
+  display: none;
+}
+
 .notes-database[data-wide] [data-table-scroll] > div {
   max-width: calc(var(--db-cols, 4) * 18rem + 2.5rem);
 }

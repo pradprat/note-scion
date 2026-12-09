@@ -105,7 +105,7 @@ export function LaneTitle({
   }
 
   return (
-    <div ref={box} className="min-w-0 flex-1">
+    <div ref={box} data-lane-title className="min-w-0 flex-1">
       <div role="heading" aria-level={2} className="min-w-0 text-sm font-medium">
         <button
           type="button"

@@ -108,7 +108,10 @@ export function revealChange(editor: Editor, at: number) {
 interface Mark {
   top: number;
   height: number;
+  left?: number;
 }
+
+const WIDE_MARK_GAP = 12;
 
 export function ClaudeMarks({ editor }: { editor: Editor }) {
   const [marks, setMarks] = useState<Mark[]>([]);
@@ -123,14 +126,16 @@ export function ClaudeMarks({ editor }: { editor: Editor }) {
         if (!origin || editor.isDestroyed) return;
         const next: Mark[] = [];
         for (const element of Array.from(editor.view.dom.querySelectorAll<HTMLElement>("[data-claude-changed]"))) {
-          const box = element.getBoundingClientRect();
+          const wide = element.querySelector<HTMLElement>(".notes-database[data-wide]");
+          const box = (wide ?? element).getBoundingClientRect();
           if (!box.height) continue;
           const top = box.top - origin.top;
+          const left = wide ? Math.round(box.left - origin.left) - WIDE_MARK_GAP : undefined;
           const last = next[next.length - 1];
-          if (last && top - (last.top + last.height) < 12) {
+          if (last && last.left === left && top - (last.top + last.height) < 12) {
             last.height = Math.max(last.height, top + box.height - last.top);
           } else {
-            next.push({ top, height: box.height });
+            next.push({ top, height: box.height, left });
           }
         }
         setMarks((current) => (JSON.stringify(current) === JSON.stringify(next) ? current : next));
@@ -152,7 +157,7 @@ export function ClaudeMarks({ editor }: { editor: Editor }) {
   return (
     <div ref={layer} aria-hidden className="pointer-events-none absolute inset-x-0 top-0">
       {marks.map((mark, index) => (
-        <div key={index} className="notes-claude-mark" style={{ top: mark.top, height: mark.height }} />
+        <div key={index} className="notes-claude-mark" style={{ top: mark.top, height: mark.height, left: mark.left }} />
       ))}
     </div>
   );

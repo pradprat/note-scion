@@ -203,6 +203,13 @@ All notable changes to note-scion are listed here. The format follows
 
 ### Fixed
 
+- Lanes with cards no longer get pushed off the side of a board by empty lanes. An empty lane folds into a slim
+  strip with its name, count and +, and opens again while a card is held over it, while a card is added to it and
+  while it is renamed. A full-width board with seven lanes now shows them all on a laptop screen.
+- The margin rule that marks Claude's changes now sits beside a full-width database, not across its second lane.
+- Claude's `update_page` drops copies of `read_page`'s Title, Icon, Path, Sub-pages, Updated and URL lines from
+  the start of a new body, and its description says to leave them out. Agents that wrote a page back as they read
+  it piled one more copy of those lines on top of the page with each save.
 - A page can no longer be moved into itself by writing its id in capital letters (Claude's `move_page` accepted
   that). Page ids are now compared without regard to case when moving, a page is never its own parent, and the
   queries that walk a page's sub-pages stop on a loop instead of running forever.

@@ -100,6 +100,15 @@ function outline(tree: NoteNode[]): string {
   return lines.join("\n");
 }
 
+const READ_HEADER =
+  /^\s*Title: [^\n]*\nIcon: [^\n]*\nPath: [^\n]*\nSub-pages: [^\n]*\nUpdated: [^\n]*\nURL: [^\n]*\n\s*(?:-{3,}|\*{3,}|_{3,})[ \t]*(?:\n|$)/;
+
+function withoutReadHeader(markdown: string): string {
+  let body = markdown;
+  for (let match = READ_HEADER.exec(body); match; match = READ_HEADER.exec(body)) body = body.slice(match[0].length);
+  return body === markdown ? markdown : body.replace(/^\s*\n/, "");
+}
+
 const pageId = z.string().describe("Page id (a UUID, from list_pages or search_pages)");
 const parentIdInput = z
   .string()
@@ -202,7 +211,7 @@ function buildServer(origin: string, writer: Writer): McpServer {
     {
       title: "Update page",
       description:
-        "Change a page's title, icon or body. The body is replaced by default; set mode to 'append' to add to the end. Omitted fields are left as they are. A line that is only a link to a page, like [Title](/<id>), becomes a sub-page block that shows that page's live title; keep those lines as they are when rewriting a body. Keep picture lines, like ![description](/api/images/<id>), exactly as they are too: dropping one deletes the picture from the page. Keep <details> toggles as they are too, with their \`open\` attribute, unless asked to change them; read_page shows whether each is open. Do not remove or rewrite a ```note-database block (a database) unless asked: mode 'append' never touches one, but a replace must include every database in the body exactly as read. Write a date as @YYYY-MM-DD (for example @2026-11-12) to make it a date the app shows as Today, Tomorrow or the date. A date is only a date: it never links to a page, even one titled with that date; link pages with [Title](/<id>).",
+        "Change a page's title, icon or body. The body is replaced by default; set mode to 'append' to add to the end. Omitted fields are left as they are. Pass only the body: leave out read_page's Title, Icon, Path, Sub-pages, Updated and URL lines and the --- after them (a copy of them at the start of the markdown is dropped).A line that is only a link to a page, like [Title](/<id>), becomes a sub-page block that shows that page's live title; keep those lines as they are when rewriting a body. Keep picture lines, like ![description](/api/images/<id>), exactly as they are too: dropping one deletes the picture from the page. Keep <details> toggles as they are too, with their \`open\` attribute, unless asked to change them; read_page shows whether each is open. Do not remove or rewrite a ```note-database block (a database) unless asked: mode 'append' never touches one, but a replace must include every database in the body exactly as read. Write a date as @YYYY-MM-DD (for example @2026-11-12) to make it a date the app shows as Today, Tomorrow or the date. A date is only a date: it never links to a page, even one titled with that date; link pages with [Title](/<id>).",
       inputSchema: z.object({
         id: pageId,
         title: z.string().max(MAX_TITLE).optional().describe(`New title. ${TITLE_DATES}`),
@@ -229,7 +238,7 @@ function buildServer(origin: string, writer: Writer): McpServer {
         if (title !== undefined) patch.title = title;
         if (icon !== undefined) patch.icon = icon;
         if (markdown !== undefined) {
-          const body = fromMarkdown(markdown);
+          const body = fromMarkdown(withoutReadHeader(markdown));
           patch.content = mode === "append" ? appendContent(page.content, body) : body;
         }
         if (!Object.keys(patch).length) return fail("Nothing to change: pass title, icon or markdown.");
