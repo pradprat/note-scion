@@ -308,6 +308,8 @@ export function BoardView({ db, apply, openRow }: { db: DatabaseData; apply: App
             key={column.key === null ? "\0none" : keys.keyOf(column.key)}
             data-lane={column.key ?? undefined}
             data-column={column.key ?? ""}
+            data-empty={column.rows.length === 0 || undefined}
+            data-over={over || undefined}
             aria-label={`${name}, ${column.rows.length} ${column.rows.length === 1 ? "card" : "cards"}`}
             className={cn(
               "group/lane w-64 shrink-0 rounded-lg bg-muted/50 p-2 transition-colors duration-120 [@media(max-width:480px)]:w-60",
@@ -387,7 +389,7 @@ export function BoardView({ db, apply, openRow }: { db: DatabaseData; apply: App
                 />
               )}
               {column.rows.length === 0 && !over && composing?.column !== column.key && (
-                <p className="flex h-16 select-none items-center justify-center text-xs text-muted-foreground">No cards</p>
+                <p data-empty-note className="flex h-16 select-none items-center justify-center text-xs text-muted-foreground">No cards</p>
               )}
             </div>
           </section>
