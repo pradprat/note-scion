@@ -1,6 +1,6 @@
 {
   "schemaVersion": 2,
-  "generatedAt": "2026-11-08T07:03:24.624Z",
+  "generatedAt": "2026-12-09T16:40:48.327Z",
   "title": "Design System: note-scion",
   "extensions": {
     "colorMeta": {
@@ -241,6 +241,31 @@
         "name": "reduced-motion",
         "value": "motion-reduce:animate-none",
         "purpose": "Spinners stop when the system asks for reduced motion."
+      },
+      {
+        "name": "fold-open",
+        "value": "240ms cubic-bezier(0.16, 1, 0.3, 1)",
+        "purpose": "A toggle's blocks or the sidebar's sub-pages growing out of what was clicked, with a fade. Reduced motion: fade only."
+      },
+      {
+        "name": "fold-close",
+        "value": "180ms cubic-bezier(0.16, 1, 0.3, 1)",
+        "purpose": "The same fold closing, quicker than it opens. Reduced motion: immediate."
+      },
+      {
+        "name": "menu-enter",
+        "value": "140ms cubic-bezier(0.16, 1, 0.3, 1), fade + 4px drift + 98% scale",
+        "purpose": "Slash, @ date and Turn into menus coming out of their line; they close at once. Reduced motion: fade only."
+      },
+      {
+        "name": "change-mark-in",
+        "value": "240ms cubic-bezier(0.16, 1, 0.3, 1) fade",
+        "purpose": "Claude's 2px margin rule appearing beside a changed block. Reduced motion: none."
+      },
+      {
+        "name": "touch-hold",
+        "value": "250ms",
+        "purpose": "How long a finger holds a board card before it lifts, so a swipe still scrolls."
       }
     ],
     "breakpoints": [
@@ -334,67 +359,85 @@
       "description": "Body prose with an @ date as a quiet word, inline code, and a sub-page link one line tall.",
       "html": "<div class=\"ds-prose\"><p>Write the launch post, due <span class=\"ds-date\"><span class=\"ds-at\">@</span>Tomorrow</span>, and keep <code class=\"ds-code\">notes_pages</code> small.</p><a class=\"ds-pagelink\" href=\"#\"><span class=\"ds-pl-ic\">🔍</span><span class=\"ds-pl-t\">User research</span></a></div>",
       "css": ".ds-prose{max-width:48rem;font:400 16px/1.65 var(--font-instrument-sans),system-ui,sans-serif;color:hsl(var(--foreground))}.ds-prose p{margin:0 0 .35em}.ds-date{color:hsl(var(--muted-foreground));white-space:nowrap}.ds-at{opacity:.7;margin-right:.05em}.ds-code{font-family:var(--font-dm-mono),ui-monospace,monospace;font-size:.875em;background:hsl(var(--muted));border:1px solid hsl(var(--border));border-radius:4px;padding:.1em .3em}.ds-pagelink{display:flex;align-items:center;gap:8px;margin-left:-4px;padding:0 4px;border-radius:4px;color:inherit;text-decoration:none;transition:background-color 120ms ease-out}.ds-pagelink:hover{background:hsl(var(--muted))}.ds-pl-ic{display:flex;width:20px;justify-content:center;font-size:1.1rem}.ds-pl-t{font-weight:500;text-decoration:underline;text-decoration-color:hsl(var(--input));text-underline-offset:3px}"
+    },
+    {
+      "name": "Board Lane",
+      "kind": "card",
+      "refersTo": "board-lane",
+      "description": "A board column on Frost Paper at half strength with white cards. An empty lane rests folded as a 44px strip and opens while a card is held over it, added or renamed.",
+      "html": "<div class=\"ds-board\"><section class=\"ds-lane\"><header class=\"ds-lane-head\"><span class=\"ds-lane-name\">In review</span><span class=\"ds-lane-count\">2</span><button class=\"ds-lane-add\" aria-label=\"Add a card\"><svg width=\"14\" height=\"14\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\"><path d=\"M12 5v14M5 12h14\"/></svg></button></header><button class=\"ds-card\">Rename a board lane in place</button><button class=\"ds-card\">Fold empty lanes</button></section><section class=\"ds-lane ds-lane-folded\"><header class=\"ds-lane-head\"><span class=\"ds-lane-name\">Todo</span><span class=\"ds-lane-count\">0</span><button class=\"ds-lane-add\" aria-label=\"Add a card\"><svg width=\"14\" height=\"14\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\"><path d=\"M12 5v14M5 12h14\"/></svg></button></header></section></div>",
+      "css": ".ds-board{display:flex;align-items:flex-start;gap:12px;font:400 14px/1.35 var(--font-instrument-sans),system-ui,sans-serif}.ds-lane{width:256px;flex:none;padding:8px;border-radius:8px;background:hsl(var(--muted)/0.5);transition:background-color 120ms ease-out}.ds-lane:hover{background:hsl(var(--muted))}.ds-lane-head{display:flex;align-items:center;gap:6px;margin-bottom:8px;padding:0 4px}.ds-lane-name{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:500}.ds-lane-count{font-size:12px;color:hsl(var(--muted-foreground));font-variant-numeric:tabular-nums}.ds-lane-add{display:flex;align-items:center;justify-content:center;width:28px;height:28px;border:0;border-radius:4px;background:none;color:hsl(var(--muted-foreground));transition:background-color 120ms,color 120ms}.ds-lane-add:hover{background:hsl(var(--accent));color:hsl(var(--foreground))}.ds-lane-add:focus-visible,.ds-card:focus-visible{outline:none;box-shadow:0 0 0 2px hsl(var(--ring))}.ds-card{display:block;width:100%;margin-top:8px;padding:8px 10px;border:1px solid hsl(var(--border));border-radius:6px;background:hsl(var(--card));color:hsl(var(--card-foreground));font:inherit;text-align:left}.ds-lane-folded{width:44px;min-height:256px;padding:4px 0}.ds-lane-folded .ds-lane-head{flex-direction:column;gap:4px;margin:0;padding:0}.ds-lane-folded .ds-lane-name{flex:none;writing-mode:vertical-rl;max-height:144px;padding:4px 0}"
+    },
+    {
+      "name": "Change Mark",
+      "kind": "custom",
+      "refersTo": "claude-change-mark",
+      "description": "The quiet 2px rule in the left margin beside blocks Claude added or changed; beside a full-width database it sits in the gutter left of the board.",
+      "html": "<div class=\"ds-marked\"><span class=\"ds-mark\" aria-hidden=\"true\"></span><p>Book the cabin for the second weekend.</p></div>",
+      "css": ".ds-marked{position:relative;padding-left:32px;font:400 16px/1.6 var(--font-instrument-sans),system-ui,sans-serif;color:hsl(var(--foreground))}.ds-marked p{margin:0}.ds-mark{position:absolute;left:0;top:0;bottom:0;width:2px;border-radius:1px;background:hsl(var(--muted-foreground));animation:ds-mark-in 240ms cubic-bezier(0.16,1,0.3,1)}@keyframes ds-mark-in{from{opacity:0}}@media (prefers-reduced-motion:reduce){.ds-mark{animation:none}}"
     }
   ],
   "narrative": {
     "northStar": "The Shared Desk",
-    "overview": "note-scion is one calm desk that two authors work at: the owner, and Claude over MCP.\nEverything on it stays where it was left. When the other author changes something,\nnothing flashes, sparkles or pops up. The page simply shows the newer text, the save\nstatus says in a few plain words who made the edit and when, and if both of you edited\nit, you're asked which version to keep. The visual system serves that trust. It's\nquiet, predictable, and the same for both authors.\n\nThe desk is drawn in one cool slate scale of five steps, from Night Ink to Frost Paper,\non white paper in light mode and on the scale's darkest step in dark mode. There's no\nbrand accent color today. Hierarchy comes from the slate steps, from type weight, and\nfrom space. The only color that arrives on its own is the emoji the owner picks as each\npage's icon, and Signal Red when something is destructive or has gone wrong. The density\nis that of a writing tool: a 256px page tree on the left, a 48px top bar, and a single\n768px column of prose with generous air above it.\n\nThe components are precise and plain. They're the shadcn/ui and Notion patterns people\nalready know, at exact sizes, with nothing custom unless it earns its place. The custom\nwork all sits in the editor's details: a drag grip that lines up with the first line of\nany block, `@` dates set as quiet grey words, and sub-page links one text line tall.",
+    "overview": "note-scion is one calm desk that two authors work at: the owner, and Claude over MCP. Everything on it stays where it was left. When the other author changes something, nothing flashes, sparkles or pops up. The page simply shows the newer text, the save status says in a few plain words who made the edit and when, and if both of you edited it, you're asked which version to keep. The visual system serves that trust. It's quiet, predictable, and the same for both authors.\n\nThe desk is drawn in one cool slate scale of five steps, from Night Ink to Frost Paper, on white paper in light mode and on the scale's darkest step in dark mode. There's no brand accent color today. Hierarchy comes from the slate steps, from type weight, and from space. The only color that arrives on its own is the emoji the owner picks as each page's icon, and Signal Red when something is destructive or has gone wrong. The density is that of a writing tool: a 256px page tree on the left, a 48px top bar, and a single 768px column of prose with generous air above it.\n\nThe components are precise and plain. They're the shadcn/ui and Notion patterns people already know, at exact sizes, with nothing custom unless it earns its place. The custom work all sits in the editor's details: a drag grip that lines up with the first line of any block, `@` dates set as quiet grey words, and sub-page links one text line tall.",
     "keyCharacteristics": [
       "One cool slate scale (hue 210–217), inverted between light and dark modes, following the system setting.",
       "Instrument Sans for everything, with DM Mono only for code and key hints.",
       "Flat resting surfaces. Only things that float get a shadow.",
       "Gently rounded corners (4–8px). Nothing is pill-shaped except the spinner.",
-      "Claude's edits look exactly like the owner's. Only the save status says who made the last edit, in words.",
+      "Claude's edits look exactly like the owner's. The save status says who made the last edit, in words, and a quiet rule in the margin marks the blocks it changed until the owner has looked them over.",
       "Keyboard hints are shown wherever there's a pointer to read them, and hidden on touch."
     ],
     "rules": [
       {
         "name": "The Dark-Mode Inversion Rule",
-        "body": "Dark mode is not a separate palette. It's the same five\nsteps the other way round. Night Ink becomes the page, Deep Slate the sidebar and\npopovers, Graphite the borders and hover rows, and Frost Paper the text. A new color\nneeds a role in both directions before it ships.",
+        "body": "Dark mode is not a separate palette. It's the same five steps the other way round. Night Ink becomes the page, Deep Slate the sidebar and popovers, Graphite the borders and hover rows, and Frost Paper the text. A new color needs a role in both directions before it ships.",
         "section": "colors"
       },
       {
         "name": "The Tinted-Selection Rule",
-        "body": "Text selection, the drag outline and the drop cursor are\nthe foreground color at low alpha (16%, 5% and 40%), never a hue. Selection is a state of\nthe ink, not a new color.",
+        "body": "Text selection, the drag outline and the drop cursor are the foreground color at low alpha (16%, 5% and 40%), never a hue. Selection is a state of the ink, not a new color.",
         "section": "colors"
       },
       {
         "name": "The 650 Rule",
-        "body": "Headings and bold text in the editor use weight 650, not 700. Only the\npage title uses 700. Bold inside prose should feel like emphasis, not a shout.",
+        "body": "Headings and bold text in the editor use weight 650, not 700. Only the page title uses 700. Bold inside prose should feel like emphasis, not a shout.",
         "section": "typography"
       },
       {
         "name": "The Mono-Means-Literal Rule",
-        "body": "DM Mono is for text the reader would type or a machine\nwould read: code, key names, ids. Never use it as decoration or as a label style.",
+        "body": "DM Mono is for text the reader would type or a machine would read: code, key names, ids. Never use it as decoration or as a label style.",
         "section": "typography"
       },
       {
         "name": "The One Column Rule",
-        "body": "Content lives in a single 768px column. No side panels, no\nmulti-column page layouts.",
+        "body": "Content lives in a single 768px column. No side panels, no multi-column page layouts.",
         "section": "layout"
       },
       {
         "name": "The Authorship in Words Rule",
-        "body": "Who changed a page is said in plain words where the\nsave status lives: never as a badge, color, avatar, icon or AI styling, and never as a\nnotification.",
+        "body": "Who changed a page is said in plain words where the save status lives: never as a badge, color, avatar, icon or AI styling, and never as a notification. The one mark on the page itself is the change rule in the margin, a single slate line beside the changed blocks, there only until the owner has reviewed them.",
         "section": "components"
       }
     ],
     "dos": [
-      "**Do** take every color from the five slate steps plus Paper White, Pale Rule, Lifted Pencil and Signal Red, through the shadcn CSS variables in `src/app/globals.css`.",
-      "**Do** give every new color a role in both light and dark mode before shipping it (the Dark-Mode Inversion Rule).",
-      "**Do** use Lifted Pencil (#8E9EAF), not Slate Pencil, for secondary text in dark mode.",
-      "**Do** show hover state with a Frost Paper fill (Graphite in dark mode) and a 120ms ease-out color transition.",
-      "**Do** raise touch targets to 40px under `pointer: coarse`, and hide hover-only affordances (drag grip, kbd hints) under `hover: none`.",
-      "**Do** keep the page in its single 768px column with 24px padding on phones and 64px from 640px up.",
-      "**Do** use the standard shadcn and Radix patterns for dialogs, popovers, menus and toasts. Build something custom only when the editor needs it."
+      "Do take every color from the five slate steps plus Paper White, Pale Rule, Lifted Pencil and Signal Red, through the shadcn CSS variables in `src/app/globals.css`.",
+      "Do give every new color a role in both light and dark mode before shipping it (the Dark-Mode Inversion Rule).",
+      "Do use Lifted Pencil (#8E9EAF), not Slate Pencil, for secondary text in dark mode.",
+      "Do set placeholders and stand-ins (\"Untitled\", \"Empty\", a caption prompt) in the secondary ink at full strength. Fading it with opacity drops it below 4.5:1.",
+      "Do show hover state with a Frost Paper fill (Graphite in dark mode) and a short color transition (120ms ease-out on sidebar rows, Tailwind's default 150ms on buttons).",
+      "Do let what opens grow out of what you touched (a page's row, a toggle's summary, the line a menu belongs to) on `cubic-bezier(0.16, 1, 0.3, 1)`, closing quicker than opening, with a fade-only path under `prefers-reduced-motion`. Nothing moves that you didn't move, so an edit from Claude still arrives without motion.",
+      "Do raise touch targets to 40px under `pointer: coarse`, and hide hover-only affordances (drag grip, kbd hints) under `hover: none`.",
+      "Do keep the page in its single 768px column with 24px padding on phones and 64px from 640px up.",
+      "Do use the standard shadcn and Radix patterns for dialogs, popovers, menus and toasts. Build something custom only when the editor needs it. Under reduced motion their zoom and slide are dropped and only the fade is kept, and a dialog's close cross sits in a 32px hit area (40px on touch)."
     ],
     "donts": [
-      "**Don't** style anything Claude does with sparkles, gradients, glows, \"magic\" purples or AI badges. Claude's edits and pages look exactly like the owner's. Who made the last edit is said in words in the save status (the Authorship in Words Rule).",
-      "**Don't** add heavy chrome around the page: no cards inside cards, banners, thick borders or floating toolbars. Chrome stays in the sidebar and the 48px top bar, and the page stays bare.",
-      "**Don't** put shadows on resting surfaces (page, sidebar, top bar, list rows) without a reason. Shadows mean \"this floats\".",
-      "**Don't** set `@` dates, page links or tags as colored pills. Inline references stay words in the line.",
-      "**Don't** use DM Mono for headings, labels or decoration.",
-      "**Don't** use weight 700 inside the editor. Headings and bold text use 650."
+      "Don't style anything Claude does with sparkles, gradients, glows, \"magic\" purples or AI badges. Claude's edits and pages look exactly like the owner's. Who made the last edit is said in words in the save status, and what changed is a slate rule in the margin until reviewed (the Authorship in Words Rule).",
+      "Don't add heavy chrome around the page: no cards inside cards, banners or thick borders. The only floating toolbars are the small Float-styled ones that appear over a text selection and inside a table. Chrome stays in the sidebar and the 48px top bar, and the page stays bare.",
+      "Don't put shadows on resting surfaces (page, sidebar, top bar, list rows) without a reason. Shadows mean \"this floats\".",
+      "Don't set `@` dates, page links or tags as colored pills. Inline references stay words in the line.",
+      "Don't use DM Mono for headings, labels or decoration.",
+      "Don't use weight 700 inside the editor. Headings and bold text use 650."
     ]
   }
 }
