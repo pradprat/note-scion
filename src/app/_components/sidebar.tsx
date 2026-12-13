@@ -22,6 +22,7 @@ import {
   Trash2,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { Logo } from "@/components/logo";
 import { Button } from "@/components/ui/button";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import {
@@ -175,7 +176,8 @@ export default function NotesSidebar() {
       <Sidebar inert={folded ? true : undefined}>
         <SidebarHeader className="h-12 flex-row items-center gap-1 py-0 pl-4 pr-2">
           <Link href={href("/")} prefetch={false} className="mr-auto flex min-h-6 items-center gap-2 text-sm font-semibold tracking-tight">
-            {demo ? "note-scion" : "Notes"}
+            <Logo size={20} className="rounded-[5px]" />
+            <span>{demo ? "note-scion" : "Notes"}</span>
             {demo && (
               <span className="rounded border border-sidebar-border px-1.5 text-xs font-medium leading-5 text-sidebar-foreground/70">
                 Demo

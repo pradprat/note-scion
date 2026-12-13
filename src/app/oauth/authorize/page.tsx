@@ -1,5 +1,6 @@
 import { headers } from "next/headers";
 import { redirect } from "next/navigation";
+import { Logo } from "@/components/logo";
 import { Button } from "@/components/ui/button";
 import { hasSession } from "@/lib/auth";
 import { MCP_PATH, validateAuthRequest } from "@/lib/oauth";
@@ -60,6 +61,10 @@ export default async function AuthorizePage({
   return (
     <main className="flex min-h-dvh items-center justify-center bg-background px-4">
       <div className="w-full max-w-sm">
+        <div className="mb-4 flex items-center gap-2">
+          <Logo size={24} />
+          <span className="text-sm font-medium text-muted-foreground">note-scion</span>
+        </div>
         {!result.ok ? (
           <>
             <h1 className="mb-3 text-2xl font-semibold tracking-tight">Can&apos;t connect</h1>
