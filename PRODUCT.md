@@ -94,7 +94,7 @@ MCP plugin, or plain Markdown files:
 
 ## Evidence on Hand
 
-- Live demo: https://notes.pradprat.blue/demo
+- Live demo: https://notes.pradprat.work/demo
 - Screenshots: `docs/screenshot-light.png`, `docs/screenshot-dark.png`,
   `docs/quick-switcher.png`, `docs/slash-menu.png`
 - Sample demo content written in Markdown: `src/app/demo/_lib/seed.ts`
