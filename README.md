@@ -14,7 +14,7 @@ A block editor with nested pages for you, and the same pages for Claude over
 [![Next.js 15](https://img.shields.io/badge/Next.js-15-171C22?logo=nextdotjs)](https://nextjs.org)
 [![MCP](https://img.shields.io/badge/MCP-OAuth%202.1-2A333D)](#connect-claude)
 
-**[Try the live demo →](https://notes.pradprat.blue/demo)**
+**[Try the live demo →](https://notes.pradprat.work/demo)**
 
 [Features](#features) · [Deploy](#deploy) · [Connect Claude](#connect-claude) · [Development](#development) · [Security](#security)
 
@@ -36,7 +36,7 @@ any MCP client.
 
 ## Features
 
-Every feature below works in the [demo](https://notes.pradprat.blue/demo), except Claude:
+Every feature below works in the [demo](https://notes.pradprat.work/demo), except Claude:
 there, pages live in your browser's storage, so no MCP server can reach them. Instead, a
 button on the demo's "Working with Claude" page simulates an edit from Claude, so you can
 see one arrive: the page scrolls to the new to-do, marked in the margin, and the status
