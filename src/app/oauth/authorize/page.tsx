@@ -69,7 +69,29 @@ export default async function AuthorizePage({
           <>
             <h1 className="mb-3 text-2xl font-semibold tracking-tight">Can&apos;t connect</h1>
             <p className="text-muted-foreground">{result.message}</p>
-            <p className="mt-2 text-sm text-muted-foreground">Start the connection again from the app.</p>
+            {result.redirectMismatch && (
+              <dl className="mt-4 space-y-3 rounded-lg border bg-muted px-4 py-3 text-sm">
+                <div>
+                  <dt className="text-muted-foreground">Sent</dt>
+                  <dd className="mt-0.5 break-all font-mono text-xs">
+                    {result.redirectMismatch.sent ?? "(none)"}
+                  </dd>
+                </div>
+                <div>
+                  <dt className="text-muted-foreground">
+                    {result.redirectMismatch.registered.length === 1 ? "Registered" : "Registered addresses"}
+                  </dt>
+                  <dd className="mt-0.5 space-y-1 font-mono text-xs">
+                    {result.redirectMismatch.registered.map((uri) => (
+                      <div key={uri} className="break-all">
+                        {uri}
+                      </div>
+                    ))}
+                  </dd>
+                </div>
+              </dl>
+            )}
+            <p className="mt-4 text-sm text-muted-foreground">Start the connection again from the app.</p>
           </>
         ) : (
           <>

@@ -17,7 +17,7 @@ import {
   type UpdateResult,
 } from "@/lib/db";
 import { cleanLine } from "@/lib/database-model";
-import { disconnectClient } from "@/lib/oauth";
+import { disconnectClient, removePendingClient } from "@/lib/oauth";
 import type { NoteNode, NotePage, NotePatch, SearchHit } from "@/lib/types";
 
 const MAX_TITLE = 500;
@@ -143,4 +143,10 @@ export async function disconnectAppAction(clientId: string): Promise<void> {
   await requireSession();
   if (typeof clientId !== "string" || !clientId || clientId.length > 200) throw new Error("Invalid app");
   await disconnectClient(clientId);
+}
+
+export async function removePendingAppAction(clientId: string): Promise<void> {
+  await requireSession();
+  if (typeof clientId !== "string" || !clientId || clientId.length > 200) throw new Error("Invalid app");
+  await removePendingClient(clientId);
 }
