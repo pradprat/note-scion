@@ -2,12 +2,12 @@
 
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
-import { Plug, Unplug } from "lucide-react";
+import { Clock, Plug, Trash2, Unplug } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import type { Connection } from "@/lib/oauth";
+import type { Connection, PendingClient } from "@/lib/oauth";
 
 const COARSE = "[@media(pointer:coarse)]:h-10";
-import { disconnectAppAction } from "../actions";
+import { disconnectAppAction, removePendingAppAction } from "../actions";
 import { ago } from "./time";
 import TopBar from "./top-bar";
 
@@ -23,7 +23,13 @@ function returnsTo(uris: string[]): string {
   return Array.from(new Set(hosts)).join(", ");
 }
 
-export default function AppsView({ connections }: { connections: Connection[] }) {
+export default function AppsView({
+  connections,
+  pending = [],
+}: {
+  connections: Connection[];
+  pending?: PendingClient[];
+}) {
   const router = useRouter();
   const [gone, setGone] = useState<Set<string>>(new Set());
   const [now, setNow] = useState<number | null>(null);
@@ -32,6 +38,7 @@ export default function AppsView({ connections }: { connections: Connection[] })
   useEffect(() => setNow(Date.now()), []);
 
   const visible = connections.filter((app) => !gone.has(app.clientId));
+  const visiblePending = pending.filter((app) => !gone.has(app.clientId));
 
   const disconnect = async (app: Connection) => {
     setError(null);
@@ -46,6 +53,22 @@ export default function AppsView({ connections }: { connections: Connection[] })
         return next;
       });
       setError(`Couldn't disconnect ${app.name ?? "that app"}. Try again.`);
+    }
+  };
+
+  const removePending = async (app: PendingClient) => {
+    setError(null);
+    setGone((prev) => new Set(prev).add(app.clientId));
+    try {
+      await removePendingAppAction(app.clientId);
+      router.refresh();
+    } catch {
+      setGone((prev) => {
+        const next = new Set(prev);
+        next.delete(app.clientId);
+        return next;
+      });
+      setError(`Couldn't remove ${app.name ?? "that registration"}. Try again.`);
     }
   };
 
@@ -83,6 +106,23 @@ export default function AppsView({ connections }: { connections: Connection[] })
               <AppRow key={app.clientId} app={app} now={now} onDisconnect={() => void disconnect(app)} />
             ))}
           </ul>
+        )}
+
+        {visiblePending.length > 0 && (
+          <section className="mt-10" aria-labelledby="pending-apps-heading">
+            <h2 id="pending-apps-heading" className="mb-1 text-lg font-semibold tracking-tight">
+              Pending registrations
+            </h2>
+            <p className="mb-4 max-w-[60ch] text-sm text-muted-foreground">
+              Apps that registered in the last 24 hours without finishing sign-in. Unused registrations expire
+              automatically after 24 hours.
+            </p>
+            <ul className="divide-y border-y">
+              {visiblePending.map((app) => (
+                <PendingRow key={app.clientId} app={app} now={now} onRemove={() => void removePending(app)} />
+              ))}
+            </ul>
+          </section>
         )}
 
         <p className="mt-8 max-w-[60ch] text-sm text-muted-foreground">
@@ -127,6 +167,31 @@ function AppRow({ app, now, onDisconnect }: { app: Connection; now: number | nul
             <Unplug /> Disconnect
           </Button>
         )}
+      </div>
+    </li>
+  );
+}
+
+function PendingRow({ app, now, onRemove }: { app: PendingClient; now: number | null; onRemove: () => void }) {
+  const name = app.name?.trim() || "Unnamed app";
+  const meta = [
+    `returns to ${returnsTo(app.redirectUris)}`,
+    now !== null ? `registered ${ago(app.createdAt, now)}` : null,
+  ].filter(Boolean);
+
+  return (
+    <li className="flex flex-wrap items-center gap-x-3 gap-y-2 py-3">
+      <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-md border bg-muted text-muted-foreground" aria-hidden>
+        <Clock size={15} />
+      </span>
+      <div className="min-w-0 flex-1 basis-48">
+        <p className="truncate font-medium">{name}</p>
+        <p className="min-h-4 truncate text-xs text-muted-foreground">{meta.join(" · ")}</p>
+      </div>
+      <div className="flex w-full shrink-0 items-center gap-1 pl-11 text-sm sm:w-auto sm:pl-0">
+        <Button variant="outline" size="sm" onClick={onRemove} className={COARSE}>
+          <Trash2 /> Remove
+        </Button>
       </div>
     </li>
   );

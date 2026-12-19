@@ -32,11 +32,47 @@ export interface FakeUpload {
   expired: boolean;
 }
 
+export interface FakeOAuthClient {
+  client_id: string;
+  client_secret_hash: string | null;
+  client_name: string | null;
+  redirect_uris: string[];
+  token_endpoint_auth_method: string;
+  created_at: Date;
+  authorized_at: Date | null;
+}
+
+export interface FakeOAuthCode {
+  code_hash: string;
+  client_id: string;
+  redirect_uri: string;
+  code_challenge: string;
+  scope: string;
+  resource: string | null;
+  expires_at: Date;
+}
+
+export interface FakeOAuthToken {
+  token_hash: string;
+  kind: "access" | "refresh";
+  family_id: string;
+  client_id: string;
+  scope: string;
+  resource: string | null;
+  revoked: boolean;
+  expires_at: Date;
+  created_at: Date;
+}
+
 export interface FakeDb {
   pages: FakeRow[];
   images: FakeImage[];
   uploads: Map<string, FakeUpload>;
   accessTokens: Map<string, { resource: string | null; clientName: string | null }>;
+  oauthClients: FakeOAuthClient[];
+  oauthCodes: Map<string, FakeOAuthCode>;
+  oauthTokens: Map<string, FakeOAuthToken>;
+  nowMs: number | null;
   queries: string[];
   revalidated: string[];
   afterQueue: (() => unknown)[] | null;
@@ -67,6 +103,10 @@ function createFakeDb(): FakeDb {
     images: [],
     uploads: new Map(),
     accessTokens: new Map(),
+    oauthClients: [],
+    oauthCodes: new Map(),
+    oauthTokens: new Map(),
+    nowMs: null,
     queries: [],
     revalidated: [],
     afterQueue: null,
@@ -78,11 +118,29 @@ function createFakeDb(): FakeDb {
       db.images.length = 0;
       db.uploads.clear();
       db.accessTokens.clear();
+      db.oauthClients.length = 0;
+      db.oauthCodes.clear();
+      db.oauthTokens.clear();
+      db.nowMs = null;
       db.queries.length = 0;
       db.revalidated.length = 0;
       db.afterQueue = null;
       tick = 0;
     },
+  };
+
+  const currentMs = () => db.nowMs ?? Date.now();
+  const DAY_MS = 24 * 60 * 60 * 1000;
+  const HOUR_MS = 60 * 60 * 1000;
+  const hasAnyToken = (clientId: string) => {
+    for (const token of db.oauthTokens.values()) if (token.client_id === clientId) return true;
+    return false;
+  };
+  const hasLiveCode = (clientId: string, at: number) => {
+    for (const code of db.oauthCodes.values()) {
+      if (code.client_id === clientId && code.expires_at.getTime() > at) return true;
+    }
+    return false;
   };
 
   const live = (row: FakeRow) => row.deleted_at === null;
@@ -318,8 +376,177 @@ function createFakeDb(): FakeDb {
     [
       /^select t\.resource, c\.client_name from oauth_tokens t/,
       ([hash]) => {
-        const token = db.accessTokens.get(hash as string);
-        return token ? [{ resource: token.resource, client_name: token.clientName }] : [];
+        const direct = db.accessTokens.get(hash as string);
+        if (direct) return [{ resource: direct.resource, client_name: direct.clientName }];
+        const token = db.oauthTokens.get(hash as string);
+        if (!token || token.kind !== "access" || token.revoked || token.expires_at.getTime() <= currentMs()) return [];
+        const client = db.oauthClients.find((c) => c.client_id === token.client_id);
+        return client ? [{ resource: token.resource, client_name: client.client_name }] : [];
+      },
+    ],
+    [
+      /^delete from oauth_clients c where c\.authorized_at is null and c\.created_at < now\(\) - interval '1 day' and not exists \(select 1 from oauth_tokens t where t\.client_id = c\.client_id\) and not exists \(select 1 from oauth_codes k where k\.client_id = c\.client_id and k\.expires_at > now\(\)\)$/,
+      () => {
+        const at = currentMs();
+        const kept = db.oauthClients.filter(
+          (c) =>
+            c.authorized_at !== null ||
+            c.created_at.getTime() >= at - DAY_MS ||
+            hasAnyToken(c.client_id) ||
+            hasLiveCode(c.client_id, at)
+        );
+        db.oauthClients.length = 0;
+        db.oauthClients.push(...kept);
+        return [];
+      },
+    ],
+    [
+      /^select \* from oauth_clients c where c\.client_id = \$1 and \( c\.authorized_at is not null or c\.created_at >= now\(\) - interval '1 day' or exists \(select 1 from oauth_tokens t where t\.client_id = c\.client_id\) or exists \(select 1 from oauth_codes k where k\.client_id = c\.client_id and k\.expires_at > now\(\)\) \)$/,
+      ([clientId]) => {
+        const at = currentMs();
+        const c = db.oauthClients.find(
+          (row) =>
+            row.client_id === clientId &&
+            (row.authorized_at !== null ||
+              row.created_at.getTime() >= at - DAY_MS ||
+              hasAnyToken(row.client_id) ||
+              hasLiveCode(row.client_id, at))
+        );
+        return c ? [{ ...c }] : [];
+      },
+    ],
+    [
+      /^select count\(\*\)::int as recent from oauth_clients where created_at > now\(\) - interval '1 hour'$/,
+      () => {
+        const cutoff = currentMs() - HOUR_MS;
+        return [{ recent: db.oauthClients.filter((c) => c.created_at.getTime() > cutoff).length }];
+      },
+    ],
+    [
+      /^insert into oauth_clients \(client_id, client_secret_hash, client_name, redirect_uris, token_endpoint_auth_method\) values \(\$1, \$2, \$3, \$4, \$5\)$/,
+      ([clientId, secretHash, clientName, redirectUris, authMethod]) => {
+        db.oauthClients.push({
+          client_id: clientId as string,
+          client_secret_hash: (secretHash as string | null) ?? null,
+          client_name: (clientName as string | null) ?? null,
+          redirect_uris: [...(redirectUris as string[])],
+          token_endpoint_auth_method: authMethod as string,
+          created_at: new Date(currentMs()),
+          authorized_at: null,
+        });
+        return [];
+      },
+    ],
+    [
+      /^delete from oauth_codes where expires_at < now\(\)$/,
+      () => {
+        const at = currentMs();
+        for (const [hash, code] of db.oauthCodes) if (code.expires_at.getTime() < at) db.oauthCodes.delete(hash);
+        return [];
+      },
+    ],
+    [
+      /^insert into oauth_codes \(code_hash, client_id, redirect_uri, code_challenge, scope, resource, expires_at\) values \(\$1, \$2, \$3, \$4, \$5, \$6, now\(\) \+ make_interval\(secs => \$7\)\)$/,
+      ([codeHash, clientId, redirectUri, codeChallenge, scope, resource, ttl]) => {
+        db.oauthCodes.set(codeHash as string, {
+          code_hash: codeHash as string,
+          client_id: clientId as string,
+          redirect_uri: redirectUri as string,
+          code_challenge: codeChallenge as string,
+          scope: scope as string,
+          resource: (resource as string | null) ?? null,
+          expires_at: new Date(currentMs() + (ttl as number) * 1000),
+        });
+        return [];
+      },
+    ],
+    [
+      /^delete from oauth_codes where code_hash = \$1 returning client_id, redirect_uri, code_challenge, scope, resource, expires_at > now\(\) as live$/,
+      ([codeHash]) => {
+        const row = db.oauthCodes.get(codeHash as string);
+        if (!row) return [];
+        db.oauthCodes.delete(codeHash as string);
+        return [
+          {
+            client_id: row.client_id,
+            redirect_uri: row.redirect_uri,
+            code_challenge: row.code_challenge,
+            scope: row.scope,
+            resource: row.resource,
+            live: row.expires_at.getTime() > currentMs(),
+          },
+        ];
+      },
+    ],
+    [
+      /^update oauth_clients set authorized_at = now\(\) where client_id = \$1 and authorized_at is null$/,
+      ([clientId]) => {
+        const client = db.oauthClients.find((c) => c.client_id === clientId);
+        if (client && client.authorized_at === null) client.authorized_at = new Date(currentMs());
+        return [];
+      },
+    ],
+    [
+      /^delete from oauth_tokens where expires_at < now\(\) - interval '1 day'$/,
+      () => {
+        const cutoff = currentMs() - DAY_MS;
+        for (const [hash, token] of db.oauthTokens) if (token.expires_at.getTime() < cutoff) db.oauthTokens.delete(hash);
+        return [];
+      },
+    ],
+    [
+      /^insert into oauth_tokens \(token_hash, kind, family_id, client_id, scope, resource, expires_at\) values/,
+      ([accessHash, family1, clientId1, scope1, resource1, accessTtl, refreshHash, family2, clientId2, scope2, resource2, refreshTtl]) => {
+        const at = currentMs();
+        db.oauthTokens.set(accessHash as string, {
+          token_hash: accessHash as string,
+          kind: "access",
+          family_id: family1 as string,
+          client_id: clientId1 as string,
+          scope: scope1 as string,
+          resource: (resource1 as string | null) ?? null,
+          revoked: false,
+          expires_at: new Date(at + (accessTtl as number) * 1000),
+          created_at: new Date(at),
+        });
+        db.oauthTokens.set(refreshHash as string, {
+          token_hash: refreshHash as string,
+          kind: "refresh",
+          family_id: family2 as string,
+          client_id: clientId2 as string,
+          scope: scope2 as string,
+          resource: (resource2 as string | null) ?? null,
+          revoked: false,
+          expires_at: new Date(at + (refreshTtl as number) * 1000),
+          created_at: new Date(at),
+        });
+        return [];
+      },
+    ],
+    [
+      /^select c\.client_id, c\.client_name, c\.redirect_uris, c\.created_at from oauth_clients c where c\.authorized_at is null and c\.created_at >= now\(\) - interval '1 day' and not exists \(select 1 from oauth_tokens t where t\.client_id = c\.client_id\) order by c\.created_at desc$/,
+      () => {
+        const cutoff = currentMs() - DAY_MS;
+        return db.oauthClients
+          .filter((c) => c.authorized_at === null && c.created_at.getTime() >= cutoff && !hasAnyToken(c.client_id))
+          .sort((a, b) => b.created_at.getTime() - a.created_at.getTime())
+          .map((c) => ({
+            client_id: c.client_id,
+            client_name: c.client_name,
+            redirect_uris: c.redirect_uris,
+            created_at: c.created_at,
+          }));
+      },
+    ],
+    [
+      /^delete from oauth_clients c where c\.client_id = \$1 and c\.authorized_at is null and not exists \(select 1 from oauth_tokens t where t\.client_id = c\.client_id\)$/,
+      ([clientId]) => {
+        const kept = db.oauthClients.filter(
+          (c) => !(c.client_id === clientId && c.authorized_at === null && !hasAnyToken(c.client_id))
+        );
+        db.oauthClients.length = 0;
+        db.oauthClients.push(...kept);
+        return [];
       },
     ],
   ];

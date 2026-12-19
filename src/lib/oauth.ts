@@ -132,28 +132,36 @@ export function isAllowedRedirectUri(uri: string): boolean {
   return true;
 }
 
-export function redirectMatches(registered: string[], uri: string): boolean {
-  if (registered.includes(uri)) return true;
-  let candidate: URL;
+function isLoopbackHttp(url: URL): boolean {
+  return (
+    url.protocol === "http:" &&
+    LOOPBACK.has(url.hostname) &&
+    !url.hash &&
+    !url.username &&
+    !url.password
+  );
+}
+
+export function redirectUriEquals(a: string, b: string): boolean {
+  if (a === b) return true;
+  let ua: URL;
+  let ub: URL;
   try {
-    candidate = new URL(uri);
+    ua = new URL(a);
+    ub = new URL(b);
   } catch {
     return false;
   }
-  if (candidate.protocol !== "http:" || !LOOPBACK.has(candidate.hostname)) return false;
-  return registered.some((entry) => {
-    try {
-      const known = new URL(entry);
-      return (
-        known.protocol === "http:" &&
-        known.hostname === candidate.hostname &&
-        known.pathname === candidate.pathname &&
-        known.search === candidate.search
-      );
-    } catch {
-      return false;
-    }
-  });
+  return (
+    isLoopbackHttp(ua) &&
+    isLoopbackHttp(ub) &&
+    ua.pathname === ub.pathname &&
+    ua.search === ub.search
+  );
+}
+
+export function redirectMatches(registered: string[], uri: string): boolean {
+  return registered.some((entry) => redirectUriEquals(entry, uri));
 }
 
 function toClient(row: Record<string, unknown>): OAuthClient {
@@ -166,9 +174,26 @@ function toClient(row: Record<string, unknown>): OAuthClient {
   };
 }
 
+export async function purgeStaleClients(): Promise<void> {
+  await sql()`
+    delete from oauth_clients c
+    where c.authorized_at is null
+      and c.created_at < now() - interval '1 day'
+      and not exists (select 1 from oauth_tokens t where t.client_id = c.client_id)
+      and not exists (select 1 from oauth_codes k where k.client_id = c.client_id and k.expires_at > now())`;
+}
+
 export async function getClient(clientId: unknown): Promise<OAuthClient | null> {
   if (typeof clientId !== "string" || !CLIENT_ID_SHAPE.test(clientId)) return null;
-  const rows = await sql()`select * from oauth_clients where client_id = ${clientId}`;
+  const rows = await sql()`
+    select * from oauth_clients c
+    where c.client_id = ${clientId}
+      and (
+        c.authorized_at is not null
+        or c.created_at >= now() - interval '1 day'
+        or exists (select 1 from oauth_tokens t where t.client_id = c.client_id)
+        or exists (select 1 from oauth_codes k where k.client_id = c.client_id and k.expires_at > now())
+      )`;
   return rows[0] ? toClient(rows[0]) : null;
 }
 
@@ -177,10 +202,7 @@ export async function registerClient(input: {
   clientName: string | null;
   authMethod: AuthMethod;
 }): Promise<{ clientId: string; clientSecret: string | null }> {
-  await sql()`
-    delete from oauth_clients c
-    where c.authorized_at is null and c.created_at < now() - interval '1 day'
-      and not exists (select 1 from oauth_tokens t where t.client_id = c.client_id)`;
+  await purgeStaleClients();
   const [{ recent }] = await sql()`
     select count(*)::int as recent from oauth_clients where created_at > now() - interval '1 hour'`;
   if ((recent as number) >= REGISTRATIONS_PER_HOUR) {
@@ -241,10 +263,15 @@ export interface AuthRequest {
   resource: string | null;
 }
 
+export interface RedirectMismatch {
+  sent: string | null;
+  registered: string[];
+}
+
 export type AuthValidation =
   | { ok: true; client: OAuthClient; req: AuthRequest }
-  | { ok: false; redirect: null; message: string }
-  | { ok: false; redirect: string; message: string };
+  | { ok: false; redirect: null; message: string; redirectMismatch?: RedirectMismatch }
+  | { ok: false; redirect: string; message: string; redirectMismatch?: undefined };
 
 export function errorRedirect(
   redirectUri: string,
@@ -272,7 +299,19 @@ export async function validateAuthRequest(
   const redirectUri =
     params.redirect_uri ?? (client.redirectUris.length === 1 ? client.redirectUris[0] : undefined);
   if (!redirectUri || !redirectMatches(client.redirectUris, redirectUri)) {
-    return { ok: false, redirect: null, message: "The app sent a redirect address it didn't register." };
+    const sent = params.redirect_uri && params.redirect_uri.length > 0 ? params.redirect_uri : null;
+    console.warn("oauth authorize redirect_uri mismatch", {
+      clientId: client.clientId,
+      clientName: client.clientName,
+      sent,
+      registered: client.redirectUris,
+    });
+    return {
+      ok: false,
+      redirect: null,
+      message: "The app sent a redirect address it didn't register.",
+      redirectMismatch: { sent, registered: client.redirectUris },
+    };
   }
 
   const state = params.state ?? null;
@@ -317,9 +356,6 @@ export async function validateAuthRequest(
 export async function issueCode(req: AuthRequest): Promise<string> {
   const code = randomToken(32);
   await sql()`delete from oauth_codes where expires_at < now()`;
-  await sql()`
-    update oauth_clients set authorized_at = now()
-    where client_id = ${req.clientId} and authorized_at is null`;
   await sql()`
     insert into oauth_codes (code_hash, client_id, redirect_uri, code_challenge, scope, resource, expires_at)
     values (${hashToken(code)}, ${req.clientId}, ${req.redirectUri}, ${req.codeChallenge},
@@ -378,7 +414,12 @@ export async function exchangeCode(
   if (row.client_id !== client.clientId) throw new OAuthError("invalid_grant", "Code was issued to another client");
 
   const redirectUri = form.get("redirect_uri");
-  if (redirectUri !== null && redirectUri !== row.redirect_uri) {
+  if (redirectUri !== null && !redirectUriEquals(row.redirect_uri as string, redirectUri)) {
+    console.warn("oauth token redirect_uri mismatch", {
+      clientId: client.clientId,
+      sent: redirectUri,
+      expected: row.redirect_uri,
+    });
     throw new OAuthError("invalid_grant", "redirect_uri does not match the authorization request");
   }
   if (!pkceMatches(verifier, row.code_challenge as string)) {
@@ -389,6 +430,9 @@ export async function exchangeCode(
     throw new OAuthError("invalid_target", "Unknown resource");
   }
 
+  await sql()`
+    update oauth_clients set authorized_at = now()
+    where client_id = ${client.clientId} and authorized_at is null`;
   return issueTokens(client.clientId, row.scope as string, (row.resource as string | null) ?? (requested ? resource : null), randomUUID());
 }
 
@@ -455,6 +499,38 @@ export async function listConnections(): Promise<Connection[]> {
 
 export async function disconnectClient(clientId: string): Promise<void> {
   await sql()`update oauth_tokens set revoked = true where client_id = ${clientId} and not revoked`;
+}
+
+export interface PendingClient {
+  clientId: string;
+  name: string | null;
+  redirectUris: string[];
+  createdAt: string;
+}
+
+export async function listPendingClients(): Promise<PendingClient[]> {
+  const rows = await sql()`
+    select c.client_id, c.client_name, c.redirect_uris, c.created_at
+    from oauth_clients c
+    where c.authorized_at is null
+      and c.created_at >= now() - interval '1 day'
+      and not exists (select 1 from oauth_tokens t where t.client_id = c.client_id)
+    order by c.created_at desc`;
+  return rows.map((row) => ({
+    clientId: row.client_id as string,
+    name: (row.client_name as string | null) ?? null,
+    redirectUris: (row.redirect_uris as string[]) ?? [],
+    createdAt: new Date(row.created_at as string).toISOString(),
+  }));
+}
+
+export async function removePendingClient(clientId: string): Promise<void> {
+  if (!CLIENT_ID_SHAPE.test(clientId)) return;
+  await sql()`
+    delete from oauth_clients c
+    where c.client_id = ${clientId}
+      and c.authorized_at is null
+      and not exists (select 1 from oauth_tokens t where t.client_id = c.client_id)`;
 }
 
 export async function verifyAccessToken(
