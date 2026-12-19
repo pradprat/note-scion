@@ -416,7 +416,7 @@ export default function PageView({
               <Fragment key={node.id}>
                 <BreadcrumbItem className="min-w-0 max-w-[4.5rem] shrink-[2] sm:max-w-none">
                   <BreadcrumbLink asChild>
-                    <Link href={href(`/${node.id}`)} className="flex min-w-0 items-center gap-1.5 rounded-md px-1 py-0.5">
+                    <Link href={href(`/${node.id}`)} prefetch={false} className="flex min-w-0 items-center gap-1.5 rounded-md px-1 py-0.5">
                       {node.icon && <span aria-hidden>{node.icon}</span>}
                       <span className="truncate">
                         <TitleText title={node.title} />
