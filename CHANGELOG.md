@@ -203,6 +203,12 @@ All notable changes to note-scion are listed here. The format follows
 
 ### Fixed
 
+- The site now serves a real `/robots.txt` that asks every crawler to stay out. Before, the path fell through
+  to the page route, ran a function and redirected to the sign-in page, which crawlers read as "allow
+  everything"; an AI crawler was fetching the demo and its scripts about 3,000 times an hour. MCP clients and
+  OAuth discovery do not read robots.txt and work as before.
+- Breadcrumb links no longer prefetch their pages each time a page opens, which ran a server render per
+  ancestor. They load on click, like the sidebar's links.
 - Lanes with cards no longer get pushed off the side of a board by empty lanes. An empty lane folds into a slim
   strip with its name, count and +, and opens again while a card is held over it, while a card is added to it and
   while it is renamed. A full-width board with seven lanes now shows them all on a laptop screen.
